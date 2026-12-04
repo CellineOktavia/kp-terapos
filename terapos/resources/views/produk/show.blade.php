@@ -10,7 +10,7 @@
 @if(session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
 @if(!$product->aktif)<div class="alert alert-secondary">Barang tidak aktif dan tidak tersedia untuk transaksi baru. Stok terakhir {{ $product->stok }} {{ $product->satuan }} tetap tersimpan; seluruh histori dipertahankan.</div>@endif
 <div class="row g-3 mb-4">
-    @foreach ([['Stok Saat Ini', number_format($product->stok, 0, ',', '.') . ' ' . $product->satuan, 'green', 'boxes'], ['Stok Minimum', number_format($product->stok_minimum, 0, ',', '.'), 'orange', 'exclamation-triangle'], ...($owner ? [['Harga Modal', 'Rp ' . number_format($product->harga_beli, 2, ',', '.'), 'purple', 'wallet2']] : []), ['Harga Jual', 'Rp ' . number_format($product->harga_jual, 2, ',', '.'), 'blue', 'tag']] as [$label, $value, $color, $icon])
+    @foreach ([['Stok Saat Ini', number_format($product->stok, 0, ',', '.') . ' ' . $product->satuan, 'green', 'boxes'], ['Stok Minimum', number_format($product->stok_minimum, 0, ',', '.'), 'orange', 'exclamation-triangle'], ...($owner ? [['Harga Modal', 'Rp ' . \App\Support\Rupiah::format($product->harga_beli), 'purple', 'wallet2']] : []), ['Harga Jual', 'Rp ' . \App\Support\Rupiah::format($product->harga_jual), 'blue', 'tag']] as [$label, $value, $color, $icon])
     <div class="col-sm-6 {{ $owner ? 'col-xl-3' : 'col-xl-4' }}"><div class="uat-summary uat-{{ $color }}"><i class="bi bi-{{ $icon }}"></i><span>{{ $label }}</span><strong>{{ $value }}</strong></div></div>
     @endforeach
 </div>
@@ -23,10 +23,10 @@
     @if($owner)
     @php($difference = $product->harga_jual - $product->harga_beli)
     <div class="col-lg-5"><section class="card uat-card h-100"><div class="card-header uat-purple"><i class="bi bi-tag me-2"></i>Informasi Harga</div><div class="card-body p-4">
-        <div class="payment-line"><span>Harga modal</span><strong>Rp {{ number_format($product->harga_beli, 2, ',', '.') }}</strong></div>
-        <div class="payment-line"><span>Harga jual</span><strong>Rp {{ number_format($product->harga_jual, 2, ',', '.') }}</strong></div>
-        <div class="payment-line {{ $difference < 0 ? 'text-danger' : 'text-success' }}"><span>Selisih harga</span><strong>Rp {{ number_format($difference, 2, ',', '.') }}</strong></div>
-        <div class="payment-line {{ $difference < 0 ? 'text-danger' : 'text-success' }}"><span>Margin kotor</span><strong>{{ number_format($product->harga_jual > 0 ? $difference / $product->harga_jual * 100 : 0, 2, ',', '.') }}%</strong></div>
+        <div class="payment-line"><span>Harga modal</span><strong>Rp {{ \App\Support\Rupiah::format($product->harga_beli) }}</strong></div>
+        <div class="payment-line"><span>Harga jual</span><strong>Rp {{ \App\Support\Rupiah::format($product->harga_jual) }}</strong></div>
+        <div class="payment-line {{ $difference < 0 ? 'text-danger' : 'text-success' }}"><span>Selisih harga</span><strong>Rp {{ \App\Support\Rupiah::format($difference) }}</strong></div>
+        <div class="payment-line {{ $difference < 0 ? 'text-danger' : 'text-success' }}"><span>Margin kotor</span><strong>{{ $product->harga_jual > 0 ? number_format($difference / $product->harga_jual * 100, 2, ',', '.') . '%' : 'Tidak dapat dihitung' }}</strong></div>
         @if($difference < 0)<div class="alert alert-warning small mb-0">Harga jual di bawah modal. Penetapan harga ini diperbolehkan untuk strategi subsidi silang Owner.</div>@endif
     </div></section></div>
     @endif
@@ -40,7 +40,7 @@
 @foreach(($owner ? ['beli'=>'Riwayat Harga Beli', 'jual'=>'Riwayat Harga Jual'] : ['jual'=>'Riwayat Harga Jual']) as $type=>$heading)
 <div class="{{ $owner ? 'col-lg-6' : 'col-12' }}"><section class="card uat-card"><div class="card-header {{ $type === 'beli' ? 'uat-purple' : 'uat-blue' }}"><i class="bi bi-clock-history me-2"></i>{{ $heading }}</div><div class="uat-history">
 @forelse($product->priceHistories->where('jenis_harga', $type) as $history)
-<div class="p-4 border-bottom"><div class="d-flex justify-content-between gap-2 small text-muted mb-3"><span>{{ \App\Support\BusinessTime::display($history->created_at) }}</span><span>{{ $history->user?->name ?? 'Tidak tercatat' }}</span></div><div class="uat-prices"><div><small class="text-muted">Harga lama</small><div class="fw-semibold">Rp {{ number_format($history->harga_lama, 2, ',', '.') }}</div></div><div><small class="text-muted">Harga baru</small><div class="fw-semibold">Rp {{ number_format($history->harga_baru, 2, ',', '.') }}</div></div><div><small class="text-muted">Selisih</small><div class="fw-semibold {{ $history->harga_baru < $history->harga_lama ? 'text-danger' : 'text-success' }}">Rp {{ number_format($history->harga_baru - $history->harga_lama, 2, ',', '.') }}</div></div></div><div class="small mt-3">{{ $history->keterangan ?: 'Sumber tidak tercatat' }}</div></div>
+<div class="p-4 border-bottom"><div class="d-flex justify-content-between gap-2 small text-muted mb-3"><span>{{ \App\Support\BusinessTime::display($history->created_at) }}</span><span>{{ $history->user?->name ?? 'Tidak tercatat' }}</span></div><div class="uat-prices"><div><small class="text-muted">Harga lama</small><div class="fw-semibold">Rp {{ \App\Support\Rupiah::format($history->harga_lama) }}</div></div><div><small class="text-muted">Harga baru</small><div class="fw-semibold">Rp {{ \App\Support\Rupiah::format($history->harga_baru) }}</div></div><div><small class="text-muted">Selisih</small><div class="fw-semibold {{ $history->harga_baru < $history->harga_lama ? 'text-danger' : 'text-success' }}">Rp {{ \App\Support\Rupiah::format($history->harga_baru - $history->harga_lama) }}</div></div></div><div class="small mt-3">{{ $history->keterangan ?: 'Sumber tidak tercatat' }}</div></div>
 @empty<div class="text-center text-muted p-5"><i class="bi bi-clock-history fs-3 d-block mb-2"></i>Belum ada riwayat harga.</div>@endforelse
 </div></section></div>
 @endforeach

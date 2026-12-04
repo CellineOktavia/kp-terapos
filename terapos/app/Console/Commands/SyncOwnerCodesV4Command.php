@@ -14,13 +14,12 @@ class SyncOwnerCodesV4Command extends Command
         {--dry-run : Validate and report the proposed code changes without writing}
         {--apply : Back up SQLite and apply the code changes in a transaction}';
 
-    protected $description = 'Synchronize active Owner product codes with Excel master v4';
+    protected $description = 'Synchronize Owner product codes with Excel master v4 without changing product status';
 
     private const HISTORY_TABLES = [
         'detail_penjualans',
         'detail_penerimaan_barangs',
         'stock_movements',
-        'detail_fakturs',
         'product_price_histories',
     ];
 
@@ -104,19 +103,19 @@ class SyncOwnerCodesV4Command extends Command
             }
         }
 
-        $active = DB::table('products')->where('aktif', true)->orderBy('id')->get();
-        if ($active->count() !== 150) {
-            throw new RuntimeException('The database must contain exactly 150 active products.');
+        $products = DB::table('products')->orderBy('id')->get();
+        if ($products->count() !== 150) {
+            throw new RuntimeException('The database must contain exactly 150 Owner master products.');
         }
 
-        $activeByName = $active->groupBy('nama_produk');
+        $productsByName = $products->groupBy('nama_produk');
         $plan = [];
 
         foreach ($dataset as $product) {
-            $matches = $activeByName->get($product['nama_produk'], collect());
+            $matches = $productsByName->get($product['nama_produk'], collect());
             if ($matches->count() !== 1) {
                 throw new RuntimeException(
-                    "Product name '{$product['nama_produk']}' must match exactly one active database product."
+                    "Product name '{$product['nama_produk']}' must match exactly one database product."
                 );
             }
 
@@ -247,9 +246,9 @@ class SyncOwnerCodesV4Command extends Command
 
     private function assertFinalState(array $plan, array $productSnapshot, array $historySnapshot): void
     {
-        $actual = DB::table('products')->where('aktif', true)->orderBy('id')->get();
+        $actual = DB::table('products')->orderBy('id')->get();
         if ($actual->count() !== 150) {
-            throw new RuntimeException('Post-sync validation failed: active product count changed.');
+            throw new RuntimeException('Post-sync validation failed: product count changed.');
         }
 
         foreach ($plan as $mapping) {
@@ -261,7 +260,7 @@ class SyncOwnerCodesV4Command extends Command
         }
 
         if ($actual->pluck('kode_produk')->unique()->count() !== 150) {
-            throw new RuntimeException('Post-sync validation failed: active product codes are not unique.');
+            throw new RuntimeException('Post-sync validation failed: product codes are not unique.');
         }
 
         if ($this->productSnapshot() !== $productSnapshot) {

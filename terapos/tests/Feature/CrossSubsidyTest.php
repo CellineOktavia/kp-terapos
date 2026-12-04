@@ -6,6 +6,7 @@ use App\Models\Penjualan;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class CrossSubsidyTest extends TestCase
@@ -43,6 +44,6 @@ class CrossSubsidyTest extends TestCase
 
         $sale = Penjualan::query()->sole();
         $this->assertSame('27000.00', $sale->total);
-        $this->assertSame('0.00', $sale->cross_subsidy_amount);
+        $this->assertFalse(Schema::hasColumn('penjualans', 'cross_subsidy_amount'));
     }
 }

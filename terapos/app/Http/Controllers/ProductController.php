@@ -302,14 +302,9 @@ class ProductController extends Controller
     {
         abort_unless(Auth::user()->isOwner(), 403);
         $hasHistory = $product->detailPenjualans()->exists()
-            || DB::table('detail_fakturs')->where('product_id', $product->id)->exists()
             || $product->detailPenerimaanBarangs()->exists()
             || $product->stockMovements()->exists()
-            || $product->priceHistories()->exists()
-            || DB::table('cross_subsidy_programs')
-                ->where('source_product_id', $product->id)
-                ->orWhere('recipient_product_id', $product->id)
-                ->exists();
+            || $product->priceHistories()->exists();
 
         if ($hasHistory) {
             $product->update(['aktif' => false]);

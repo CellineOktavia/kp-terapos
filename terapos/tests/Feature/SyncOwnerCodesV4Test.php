@@ -36,7 +36,7 @@ class SyncOwnerCodesV4Test extends TestCase
                 'stok_minimum' => 5,
                 'harga_beli' => $product['harga_beli'],
                 'harga_jual' => $product['harga_jual'],
-                'aktif' => true,
+                'aktif' => $index !== 0,
             ]);
             $idsByName[$product['nama_produk']] = $created->id;
         }
@@ -71,5 +71,12 @@ class SyncOwnerCodesV4Test extends TestCase
             'product_id' => $idsByName['Lampu Hannochs Sonic 3W'],
             'user_id' => $owner->id,
         ]);
+        $inactiveName = $dataset[0]['nama_produk'];
+        $this->assertDatabaseHas('products', [
+            'id' => $idsByName[$inactiveName],
+            'kode_produk' => 'legacy-1',
+            'aktif' => false,
+        ]);
+        $this->assertSame(149, Product::query()->where('aktif', true)->count());
     }
 }

@@ -4,8 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use PDO;
+use RuntimeException;
 
 class BackupController extends Controller
 {
@@ -14,10 +15,9 @@ class BackupController extends Controller
      */
     private function getBackupPath()
     {
-        $path = storage_path('app/backups');
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
+        $path = storage_path('app/private/backups');
+        File::ensureDirectoryExists($path, 0700, true);
+
         return $path;
     }
 
@@ -36,7 +36,7 @@ class BackupController extends Controller
                 $backups[] = [
                     'filename'    => $file->getFilename(),
                     'size'        => $file->getSize(),
-                    'modified_at' => Carbon::createFromTimestamp($file->getMTime()),
+                    'modified_at' => \Carbon\Carbon::createFromTimestamp($file->getMTime()),
                 ];
             }
         }
@@ -56,28 +56,39 @@ class BackupController extends Controller
      */
     public function store(Request $request)
     {
-        try {
-            $databasePath = database_path('database.sqlite');
-
-            // Cek apakah file database utama SQLite ada
-            if (!File::exists($databasePath)) {
-                return redirect()->back()->with('error', 'File database.sqlite tidak ditemukan di folder database.');
-            }
-
-            $backupDir = $this->getBackupPath();
-            $timestamp = Carbon::now()->format('Y-m-d_H-i-s');
-            $backupFileName = "backup_terapos_{$timestamp}.sqlite";
-            $destinationPath = $backupDir . '/' . $backupFileName;
-
-            // Lakukan pengopian file database secara murni
-            if (File::copy($databasePath, $destinationPath)) {
-                return redirect()->back()->with('success', "Backup database berhasil dibuat: {$backupFileName}");
-            }
-
-            return redirect()->back()->with('error', 'Gagal membuat backup database.');
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
+        $connection = DB::connection();
+        if ($connection->getDriverName() !== 'sqlite') {
+            throw new RuntimeException('Automatic backup currently supports SQLite only.');
         }
+
+        $configuredPath = $connection->getDatabaseName();
+        if ($configuredPath === ':memory:') {
+            throw new RuntimeException('An in-memory SQLite database cannot be backed up.');
+        }
+
+        $databasePath = realpath($configuredPath) ?: realpath(base_path($configuredPath));
+        if (!$databasePath || !File::isFile($databasePath)) {
+            throw new RuntimeException('The configured SQLite database file could not be resolved.');
+        }
+        if (DB::transactionLevel() > 0) {
+            throw new RuntimeException('Database backup cannot run inside an open transaction.');
+        }
+
+        $backupDir = $this->getBackupPath();
+        $backupFileName = 'backup_terapos_' . now()->format('Y-m-d_H-i-s') . '_' . bin2hex(random_bytes(3)) . '.sqlite';
+        $destinationPath = $backupDir . DIRECTORY_SEPARATOR . $backupFileName;
+        $escapedPath = str_replace("'", "''", $destinationPath);
+        $connection->statement("VACUUM INTO '{$escapedPath}'");
+
+        $backup = new PDO('sqlite:' . $destinationPath);
+        $backup->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        if ($backup->query('PRAGMA integrity_check')->fetchColumn() !== 'ok'
+            || $backup->query('PRAGMA foreign_key_check')->fetchAll()) {
+            File::delete($destinationPath);
+            throw new RuntimeException('The generated SQLite backup failed integrity verification.');
+        }
+
+        return redirect()->back()->with('success', "Backup database berhasil dibuat: {$backupFileName}");
     }
 
     /**
@@ -85,14 +96,11 @@ class BackupController extends Controller
      */
     public function download($filename)
     {
-        // Sanitasi nama file untuk mencegah path traversal vulnerability
         $cleanFilename = basename($filename);
-        $filePath = $this->getBackupPath() . '/' . $cleanFilename;
+        $filePath = $this->getBackupPath() . DIRECTORY_SEPARATOR . $cleanFilename;
 
-        if (File::exists($filePath)) {
-            return response()->download($filePath);
-        }
+        abort_unless(strtolower(pathinfo($cleanFilename, PATHINFO_EXTENSION)) === 'sqlite' && File::isFile($filePath), 404);
 
-        return redirect()->back()->with('error', 'File backup tidak ditemukan.');
+        return response()->download($filePath);
     }
 }

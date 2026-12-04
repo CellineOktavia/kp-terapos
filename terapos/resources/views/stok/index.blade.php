@@ -51,29 +51,6 @@
             box-shadow: 0 0 0 3px rgba(111, 66, 193, 0.15);
         }
 
-        /* Tombol Penyesuaian Stok Ungu Gradient */
-        .btn-adjustment {
-            background: linear-gradient(135deg, #6f42c1, #8b5cf6);
-            border: none;
-            color: #ffffff;
-            padding: 10px 20px;
-            border-radius: 12px;
-            font-weight: 600;
-            font-size: 0.9rem;
-            text-decoration: none;
-            transition: all 0.25s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            box-shadow: 0 4px 12px rgba(111, 66, 193, 0.2);
-        }
-
-        .btn-adjustment:hover {
-            color: #ffffff;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 18px rgba(111, 66, 193, 0.3);
-        }
-
         /* Badge Kode Barang */
         .badge-code {
             background-color: #f3e8ff;
@@ -176,11 +153,6 @@
                 <h3 class="fw-bold text-dark mb-1">Manajemen Stok</h3>
                 <p class="text-muted small mb-0">Pantau jumlah dan status stok seluruh barang TERAPOS.</p>
             </div>
-            @if (auth()->user()->role === 'owner')
-                <a href="{{ route('stok.adjustment.create') }}" class="btn-adjustment">
-                    <i class="bi bi-sliders"></i> Penyesuaian Stok
-                </a>
-            @endif
         </div>
 
         <!-- Alert Notifikasi Flash Session -->

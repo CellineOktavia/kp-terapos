@@ -42,8 +42,6 @@ class PenjualanController extends Controller
             ->with(['user'])
             ->withCount('detailPenjualans')
             ->withSum('detailPenjualans', 'qty')
-            ->withSum('returnedDetails as returned_qty', 'qty')
-            ->withSum('returns as returned_amount', 'refund_amount')
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($saleQuery) use ($search) {
                     $saleQuery->where('nomor_penjualan', 'like', "%{$search}%")
@@ -211,7 +209,6 @@ class PenjualanController extends Controller
                         'diskon_aktif' => $discountSetting->is_active,
                         'diskon_minimum_pembelian' => $discountSetting->minimum_purchase,
                         'diskon_operator' => $discountSetting->condition_operator,
-                        'cross_subsidy_amount' => 0,
                         'status' => 'completed',
                         'total' => $total,
                         'bayar' => $bayar,
@@ -230,7 +227,6 @@ class PenjualanController extends Controller
                             'harga' => $product->harga_jual,
                             'subtotal' => $line['subtotal'],
                             'discount_share' => $discountShares[$productId] ?? 0,
-                            'cross_subsidy_per_unit' => 0,
                         ]);
                         $details[$productId] = $detail;
 
@@ -280,9 +276,6 @@ class PenjualanController extends Controller
         $penjualan->load([
             'user',
             'detailPenjualans.product',
-            'detailPenjualans.returns',
-            'returns.user',
-            'returns.details.detailPenjualan.product',
         ]);
 
         return view('penjualan.show', compact('penjualan'));

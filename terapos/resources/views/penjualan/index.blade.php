@@ -316,25 +316,19 @@
                                         {{ \Carbon\Carbon::parse($penjualan->tanggal)->translatedFormat('d M Y') }}
                                     </td>
                                     <td>
-                                        <span class="badge {{ $penjualan->status === 'completed' ? 'bg-success' : 'bg-secondary' }}">
-                                            {{ match ($penjualan->status) {
-                                                'completed' => 'Selesai',
-                                                'partially_returned' => 'Retur Sebagian',
-                                                'returned' => 'Diretur',
-                                                'cancelled' => 'Dibatalkan',
-                                                default => $penjualan->status,
-                                            } }}
+                                        <span class="badge bg-success">
+                                            Selesai
                                         </span>
                                     </td>
                                     <td class="text-center text-muted fw-semibold">
                                         {{ $penjualan->detail_penjualans_count }} Jenis
                                     </td>
                                     <td class="text-center text-muted fw-semibold">
-                                        {{ number_format(max(0, (int) ($penjualan->detail_penjualans_sum_qty ?? 0) - (int) ($penjualan->returned_qty ?? 0)), 0, ',', '.') }} pcs
+                                        {{ number_format((int) ($penjualan->detail_penjualans_sum_qty ?? 0), 0, ',', '.') }} pcs
                                     </td>
                                     <td class="text-end">
                                         <span class="amount-badge">
-                                            Rp {{ number_format(max(0, (float) $penjualan->total - (float) $penjualan->returned_amount), 0, ',', '.') }}
+                                            Rp {{ number_format((float) $penjualan->total, 0, ',', '.') }}
                                         </span>
                                     </td>
                                     <td>

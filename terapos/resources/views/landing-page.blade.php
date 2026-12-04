@@ -840,9 +840,9 @@
                         <div class="icon-box">
                             <i class="bi bi-sliders"></i>
                         </div>
-                        <h4>Penyesuaian Stok</h4>
+                        <h4>Riwayat Stok</h4>
                         <p>
-                            Catat stok masuk dan keluar melalui penyesuaian.
+                            Pantau pergerakan stok dari Penerimaan Barang dan Penjualan.
                         </p>
                     </div>
                 </div>

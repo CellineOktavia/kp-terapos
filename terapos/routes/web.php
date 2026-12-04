@@ -79,9 +79,6 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureActiveUser::class])->group
         Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('users.update');
         Route::patch('/users/{user}/status', [UserManagementController::class, 'toggleStatus'])->name('users.status');
 
-        Route::get('/stok/adjustment', [StockController::class, 'createAdjustment'])->name('stok.adjustment.create');
-        Route::post('/stok/adjustment', [StockController::class, 'storeAdjustment'])->name('stok.adjustment.store');
-
         Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
         Route::post('/backup', [BackupController::class, 'store'])->name('backup.store');
         Route::get('/backup/download/{filename}', [BackupController::class, 'download'])->name('backup.download');

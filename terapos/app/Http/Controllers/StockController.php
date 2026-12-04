@@ -3,10 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use App\Models\StockMovement;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class StockController extends Controller
 {
@@ -72,57 +69,5 @@ class StockController extends Controller
 
         // Fallback ke halaman laporan stok kritis jika view stok.kritis tidak ada
         return app(LaporanController::class)->stokKritis($request);
-    }
-
-    public function createAdjustment()
-    {
-        $products = Product::where('aktif', true)->orderBy('nama_produk')->get();
-
-        return view('stok.adjustment', compact('products'));
-    }
-
-    public function storeAdjustment(Request $request)
-    {
-        $validated = $request->validate([
-            'product_id' => ['required', 'exists:products,id'],
-            'jenis' => ['required', 'in:masuk,keluar'],
-            'qty' => ['required', 'integer', 'min:1'],
-            'alasan' => ['required', 'string', 'max:200'],
-        ]);
-
-        DB::transaction(function () use ($validated) {
-            $product = Product::query()
-                ->where('aktif', true)
-                ->whereKey($validated['product_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($validated['jenis'] === 'keluar' && $validated['qty'] > $product->stok) {
-                throw ValidationException::withMessages([
-                    'qty' => "Stok {$product->nama_produk} tidak mencukupi. Stok tersedia: {$product->stok}.",
-                ]);
-            }
-
-            $stockBefore = $product->stok;
-            if ($validated['jenis'] === 'masuk') {
-                $product->stok += $validated['qty'];
-            } else {
-                $product->stok -= $validated['qty'];
-            }
-
-            $product->save();
-
-            StockMovement::create([
-                'product_id' => $product->id,
-                'jenis' => $validated['jenis'],
-                'qty' => $validated['qty'],
-                'keterangan' => 'Koreksi stok: ' . $validated['alasan'],
-                'stock_before' => $stockBefore, 'stock_after' => $product->stok, 'user_id' => auth()->id(),
-            ]);
-        });
-
-        return redirect()
-            ->route('stok.index')
-            ->with('success', 'Koreksi stok berhasil disimpan.');
     }
 }

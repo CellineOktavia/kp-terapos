@@ -231,7 +231,7 @@
                                     class="form-control form-control-terapos form-control-readonly fw-bold"
                                     value="{{ $product->stok }} {{ $product->satuan }}" readonly>
                                 <small class="text-muted d-block mt-1" style="font-size: .78rem;">
-                                    *Stok hanya dapat berubah melalui Penerimaan Barang, Penjualan, atau Penyesuaian Stok.
+                                    Stok barang diperbarui secara otomatis melalui Penerimaan Barang dan Penjualan.
                                 </small>
                             </div>
                             <div>
@@ -257,7 +257,7 @@
                                     <span class="input-group-text input-group-text-terapos">Rp</span>
                                     <input data-currency="2" id="harga_beli" type="text" inputmode="numeric" name="harga_beli"
                                         class="form-control form-control-terapos {{ auth()->user()->isOwner() ? '' : 'form-control-readonly' }}"
-                                        value="{{ number_format($product->harga_beli, 2, ',', '.') }}"
+                                        value="{{ \App\Support\Rupiah::format($product->harga_beli) }}"
                                         @unless(auth()->user()->isOwner()) readonly @endunless required>
                                 </div>
                                 <small class="text-muted d-block mt-1" style="font-size: .78rem;">Harga modal per unit.</small>
@@ -270,7 +270,7 @@
                                     <span class="input-group-text input-group-text-terapos">Rp</span>
                                     <input @unless(auth()->user()->isOwner()) readonly @endunless data-currency="2" id="harga_jual" type="text" inputmode="numeric" name="harga_jual"
                                         class="form-control form-control-terapos fw-bold text-primary"
-                                        value="{{ old('harga_jual', number_format($product->harga_jual, 2, ',', '.')) }}" required>
+                                        value="{{ old('harga_jual', \App\Support\Rupiah::format($product->harga_jual)) }}" required>
                                 </div>
                                 <small class="text-muted d-block mt-1" style="font-size: .78rem;">
                                     Harga jual ditentukan dengan mempertimbangkan harga beli dan kisaran harga retail.

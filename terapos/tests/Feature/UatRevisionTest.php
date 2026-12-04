@@ -8,7 +8,7 @@ use App\Support\{BusinessTime, Rupiah};
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{DB, Route};
+use Illuminate\Support\Facades\{DB, Route, Schema};
 use Tests\TestCase;
 
 class UatRevisionTest extends TestCase
@@ -46,7 +46,7 @@ class UatRevisionTest extends TestCase
         $owner = $this->user();
         $product = Product::factory()->create(['kode_produk' => 'uat-30', 'harga_beli' => 20000, 'harga_jual' => 30000, 'stok' => 5]);
         $this->put(route('produk.update', $product), ['nama_produk' => $product->nama_produk, 'satuan' => 'pcs', 'stok_minimum' => 5,
-            'harga_beli' => '25.000,25', 'harga_jual' => '24.000,50'])->assertSessionHasNoErrors();
+            'stok' => 99, 'harga_beli' => '25.000,25', 'harga_jual' => '24.000,50'])->assertSessionHasNoErrors();
         $this->assertEquals(25000.25, $product->fresh()->harga_beli);
         $this->assertEquals(24000.50, $product->fresh()->harga_jual);
         $this->assertEquals(5, $product->fresh()->stok);
@@ -55,6 +55,21 @@ class UatRevisionTest extends TestCase
             'user_id' => $owner->id, 'keterangan' => 'Perubahan Manual melalui Edit Barang']);
         $this->assertEquals(20000, Rupiah::normalize('20.000'));
         $this->assertEquals(20000.25, Rupiah::normalize('20000.25'));
+        $this->assertSame('20.000', Rupiah::format(20000));
+        $this->assertSame('20.000,50', Rupiah::format(20000.50));
+    }
+
+    public function test_zero_sale_price_displays_uncomputable_margin(): void
+    {
+        $this->user();
+        $product = Product::factory()->create(['harga_beli' => 3500, 'harga_jual' => 0]);
+
+        $this->get(route('produk.show', $product))
+            ->assertOk()
+            ->assertSee('Rp 3.500')
+            ->assertSee('Tidak dapat dihitung')
+            ->assertDontSee('3.500,00')
+            ->assertDontSee('0,00%');
     }
 
     public function test_payment_and_stock_validation_leave_no_partial_transaction(): void
@@ -111,25 +126,59 @@ class UatRevisionTest extends TestCase
         $this->assertDatabaseHas('products',['id'=>$id,'stok'=>5,'aktif'=>true]);
         $this->user('co_owner');
         $this->patch(route('produk.status',$p))->assertForbidden();
-        $this->post(route('stok.adjustment.store'),['product_id'=>$id,'jenis'=>'masuk','qty'=>1,'alasan'=>'uji'])->assertForbidden();
         $this->get(route('diskon.edit'))->assertForbidden();
         $this->get(route('backup.index'))->assertForbidden();
         $this->get(route('users.index'))->assertForbidden();
     }
 
-    public function test_no_new_returns_workflow_and_historical_returns_remain_readable(): void
+    public function test_stock_adjustment_endpoints_are_removed_for_both_roles(): void
     {
-        $owner = $this->user();
-        $p = Product::factory()->create(['stok'=>5,'harga_jual'=>20000]);
-        $this->post(route('penjualan.store'),$this->sale($p));
-        $sale = Penjualan::firstOrFail();
+        $product = Product::factory()->create(['stok' => 5]);
+
+        foreach (['owner', 'co_owner'] as $role) {
+            $this->user($role);
+
+            $this->get('/stok/adjustment')->assertNotFound();
+            $this->post('/stok/adjustment', [
+                'product_id' => $product->id,
+                'jenis' => 'masuk',
+                'qty' => 1,
+                'alasan' => 'uji',
+            ])->assertNotFound();
+
+            $this->get(route('stok.index'))->assertOk()->assertDontSee('Koreksi Stok');
+            $this->get(route('stok.kritis'))->assertOk()->assertDontSee('Penyesuaian Stok');
+        }
+
+        $this->assertSame(5, $product->fresh()->stok);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertFalse(Route::has('stok.adjustment.create'));
+        $this->assertFalse(Route::has('stok.adjustment.store'));
+    }
+
+    public function test_empty_legacy_module_schema_is_removed(): void
+    {
+        $this->user();
         $this->assertFalse(Route::has('penjualan.returns.store'));
-        $this->assertFalse(Route::has('penjualan.cancel'));
-        $this->post('/penjualan/'.$sale->id.'/returns')->assertNotFound();
-        $this->post('/penjualan/'.$sale->id.'/cancel')->assertNotFound();
-        $this->get(route('penjualan.show',$sale))->assertOk()->assertDontSee('Proses Retur')->assertDontSee('Batalkan Sisa')->assertSee('Ringkasan Pembayaran');
-        $sale->returns()->create(['user_id'=>$owner->id,'request_token'=>(string) \Illuminate\Support\Str::uuid(),'reason'=>'return','refund_amount'=>5000]);
-        $this->get(route('penjualan.show',$sale))->assertOk()->assertSee('Riwayat Retur')->assertSee('Refund historis');
+        foreach ([
+            'fakturs',
+            'detail_fakturs',
+            'penjualan_returns',
+            'detail_penjualan_returns',
+            'cross_subsidy_ledger_entries',
+            'cross_subsidy_programs',
+            'suppliers',
+            'customers',
+        ] as $table) {
+            $this->assertFalse(Schema::hasTable($table), "{$table} should be removed when empty.");
+        }
+        $this->assertFalse(Schema::hasColumn('products', 'supplier_id'));
+        $this->assertFalse(Schema::hasColumn('penjualans', 'customer_id'));
+        $this->assertFalse(Schema::hasColumn('penjualans', 'cross_subsidy_amount'));
+        $this->assertFalse(Schema::hasColumn('detail_penjualans', 'cross_subsidy_per_unit'));
+        $this->assertFalse(Route::has('supplier.index'));
+        $this->assertFalse(Route::has('faktur.index'));
+        $this->assertFalse(Route::has('subsidi-silang.edit'));
     }
 
     public function test_wib_midnight_periods_include_date_columns_with_midnight_suffix(): void

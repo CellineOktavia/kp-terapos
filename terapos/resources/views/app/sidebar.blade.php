@@ -303,16 +303,6 @@
                 <span>Riwayat Stok</span>
             </div>
         </a>
-        @if ($isOwner)
-            <a href="{{ route('stok.adjustment.create') }}"
-                class="list-group-item list-group-item-action {{ request()->routeIs('stok.adjustment*') ? 'active' : '' }}">
-                <div class="sidebar-item-left">
-                    <i class="bi bi-sliders"></i>
-                    <span>Koreksi Stok</span>
-                </div>
-            </a>
-        @endif
-
         <!-- Laporan -->
         <div class="sidebar-title">Laporan</div>
         @if ($isOwner)

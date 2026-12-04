@@ -11,7 +11,7 @@ Review date: 2026-10-05
 
 ## Reviewed Areas With No Additional Findings
 
-The review found no additional issues in the checked product mass-assignment handling, sale and purchase cancellation authorization, stock adjustment access and mutation flow, backup access/path checks, CSRF and route verbs, search query construction, Blade output escaping, or tracked secrets.
+At the time of this historical review, no additional issues were identified in the checked product mass-assignment handling, sale and purchase cancellation authorization, stock adjustment access and mutation flow, backup access/path checks, CSRF and route verbs, search query construction, Blade output escaping, or tracked secrets. The stock-adjustment UI and routes have since been removed; no stock-adjustment workflow is available in the current application.
 
 ## Scope
 

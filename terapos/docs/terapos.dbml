@@ -1,0 +1,256 @@
+// Schema extracted from the post-cleanup SQLite migration result.
+// Historical legacy migrations are not entities in the current schema.
+
+Table users {
+  id integer [pk, increment]
+  name varchar [not null]
+  email varchar [not null, unique]
+  email_verified_at datetime
+  password varchar [not null]
+  remember_token varchar
+  created_at datetime
+  updated_at datetime
+  role varchar [not null, default: 'co_owner']
+  aktif tinyint [not null, default: 1]
+}
+
+Table categories {
+  id integer [pk, increment]
+  nama_kategori varchar [not null, unique]
+  created_at datetime
+  updated_at datetime
+}
+
+Table products {
+  id integer [pk, increment]
+  kode_produk varchar [not null, unique]
+  nama_produk varchar [not null]
+  merk varchar
+  stok integer [not null, default: 0]
+  stok_minimum integer [not null, default: 5]
+  harga_beli numeric [not null]
+  harga_jual numeric [not null]
+  deskripsi text
+  created_at datetime
+  updated_at datetime
+  category_id integer
+  satuan varchar [not null, default: 'pcs']
+  aktif tinyint [not null, default: 1]
+}
+
+Table penjualans {
+  id integer [pk, increment]
+  nomor_penjualan varchar [not null, unique]
+  user_id integer [not null]
+  total numeric [not null]
+  tanggal date [not null]
+  created_at datetime
+  updated_at datetime
+  bayar numeric [not null, default: 0]
+  kembalian numeric [not null, default: 0]
+  diskon_persen numeric [not null, default: 0]
+  diskon_nominal numeric [not null, default: 0]
+  diskon_aktif tinyint
+  diskon_minimum_pembelian integer
+  diskon_operator varchar
+  request_token varchar [unique]
+  status varchar [not null, default: 'completed']
+}
+
+Table detail_penjualans {
+  id integer [pk, increment]
+  penjualan_id integer [not null]
+  product_id integer [not null]
+  qty integer [not null]
+  harga numeric [not null]
+  subtotal numeric [not null]
+  created_at datetime
+  updated_at datetime
+  discount_share numeric [not null, default: 0]
+}
+
+Table penerimaan_barangs {
+  id integer [pk, increment]
+  nomor_penerimaan varchar [not null, unique]
+  user_id integer [not null]
+  tanggal date [not null]
+  keterangan text
+  created_at datetime
+  updated_at datetime
+}
+
+Table detail_penerimaan_barangs {
+  id integer [pk, increment]
+  penerimaan_barang_id integer [not null]
+  product_id integer [not null]
+  qty integer [not null]
+  created_at datetime
+  updated_at datetime
+  harga_beli numeric
+  stok_sebelum integer
+  stok_sesudah integer
+}
+
+Table stock_movements {
+  id integer [pk, increment]
+  product_id integer [not null]
+  jenis varchar [not null]
+  qty integer [not null]
+  keterangan varchar
+  created_at datetime
+  updated_at datetime
+  stock_before integer
+  stock_after integer
+  user_id integer
+  reference_number varchar
+}
+
+Table product_price_histories {
+  id integer [pk, increment]
+  product_id integer [not null]
+  jenis_harga varchar [not null]
+  harga_lama numeric [not null]
+  harga_baru numeric [not null]
+  reference_type varchar
+  reference_id integer
+  user_id integer
+  keterangan text
+  created_at datetime
+  updated_at datetime
+
+  indexes {
+    (product_id, jenis_harga, created_at)
+    (reference_type, reference_id)
+  }
+}
+
+Table discount_settings {
+  id integer [pk, increment]
+  is_active tinyint [not null, default: 1]
+  minimum_purchase integer [not null, default: 300000]
+  percentage numeric [not null, default: 5]
+  condition_operator varchar [not null, default: 'gt']
+  updated_by integer
+  created_at datetime
+  updated_at datetime
+}
+
+// Laravel framework tables (technical, not business entities).
+
+Table cache {
+  key varchar [pk]
+  value text [not null]
+  expiration integer [not null]
+
+  indexes {
+    expiration
+  }
+}
+
+Table cache_locks {
+  key varchar [pk]
+  owner varchar [not null]
+  expiration integer [not null]
+
+  indexes {
+    expiration
+  }
+}
+
+Table failed_jobs {
+  id integer [pk, increment]
+  uuid varchar [not null, unique]
+  connection varchar [not null]
+  queue varchar [not null]
+  payload text [not null]
+  exception text [not null]
+  failed_at datetime [not null]
+
+  indexes {
+    (connection, queue, failed_at)
+  }
+}
+
+Table job_batches {
+  id varchar [pk]
+  name varchar [not null]
+  total_jobs integer [not null]
+  pending_jobs integer [not null]
+  failed_jobs integer [not null]
+  failed_job_ids text [not null]
+  options text
+  cancelled_at integer
+  created_at integer [not null]
+  finished_at integer
+}
+
+Table jobs {
+  id integer [pk, increment]
+  queue varchar [not null]
+  payload text [not null]
+  attempts integer [not null]
+  reserved_at integer
+  available_at integer [not null]
+  created_at integer [not null]
+
+  indexes {
+    queue
+  }
+}
+
+Table migrations {
+  id integer [pk, increment]
+  migration varchar [not null]
+  batch integer [not null]
+}
+
+Table password_reset_tokens {
+  email varchar [pk]
+  token varchar [not null, unique]
+  created_at datetime
+}
+
+Table personal_access_tokens {
+  id integer [pk, increment]
+  tokenable_type varchar [not null]
+  tokenable_id integer [not null]
+  name text [not null]
+  token varchar [not null]
+  abilities text
+  last_used_at datetime
+  expires_at datetime
+  created_at datetime
+  updated_at datetime
+
+  indexes {
+    expires_at
+    (tokenable_type, tokenable_id)
+  }
+}
+
+Table sessions {
+  id varchar [pk]
+  user_id integer
+  ip_address varchar
+  user_agent text
+  payload text [not null]
+  last_activity integer [not null]
+
+  indexes {
+    user_id
+    last_activity
+  }
+}
+
+Ref: categories.id < products.category_id [delete: set null]
+Ref: users.id < penjualans.user_id [delete: cascade]
+Ref: penjualans.id < detail_penjualans.penjualan_id [delete: cascade]
+Ref: products.id < detail_penjualans.product_id [delete: cascade]
+Ref: users.id < penerimaan_barangs.user_id [delete: restrict]
+Ref: penerimaan_barangs.id < detail_penerimaan_barangs.penerimaan_barang_id [delete: cascade]
+Ref: products.id < detail_penerimaan_barangs.product_id [delete: restrict]
+Ref: products.id < stock_movements.product_id [delete: cascade]
+Ref: users.id < stock_movements.user_id [delete: set null]
+Ref: products.id < product_price_histories.product_id [delete: restrict]
+Ref: users.id < product_price_histories.user_id [delete: set null]
+Ref: users.id < discount_settings.updated_by [delete: set null]

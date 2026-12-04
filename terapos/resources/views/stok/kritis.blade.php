@@ -49,29 +49,6 @@
             box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.15);
         }
 
-        /* Tombol Penyesuaian Stok Merah/Danger Gradient */
-        .btn-adjustment-danger {
-            background: linear-gradient(135deg, #dc3545, #ef4444);
-            border: none;
-            color: #ffffff;
-            padding: 10px 20px;
-            border-radius: 12px;
-            font-weight: 600;
-            font-size: 0.9rem;
-            text-decoration: none;
-            transition: all 0.25s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            box-shadow: 0 4px 12px rgba(220, 53, 69, 0.2);
-        }
-
-        .btn-adjustment-danger:hover {
-            color: #ffffff;
-            transform: translateY(-2px);
-            box-shadow: 0 6px 18px rgba(220, 53, 69, 0.3);
-        }
-
         /* Badge Kode Barang Merah Soft */
         .badge-code-danger {
             background-color: #fef2f2;
@@ -165,11 +142,6 @@
                 <p class="text-muted small mb-0">Daftar barang dengan jumlah stok sama dengan atau di bawah batas minimum.
                 </p>
             </div>
-            @if (auth()->user()->role === 'owner')
-                <a href="{{ route('stok.adjustment.create') }}" class="btn-adjustment-danger">
-                    <i class="bi bi-sliders"></i> Penyesuaian Stok
-                </a>
-            @endif
         </div>
 
         <!-- Alert Notifikasi Flash Session -->

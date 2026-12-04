@@ -223,7 +223,8 @@
                                 <input id="stok_minimum" type="number" name="stok_minimum" class="form-control form-control-terapos"
                                     value="{{ old('stok_minimum', 5) }}" min="0" required>
                                 <small class="text-muted d-block mt-2" style="font-size: .8rem;">
-                                    Batas minimum untuk peringatan stok menipis.
+                                    Stok awal barang baru adalah 0. Penambahan stok dilakukan melalui Penerimaan Barang.
+                                    Batas minimum ini digunakan untuk peringatan stok menipis.
                                 </small>
                             </div>
                         </div>

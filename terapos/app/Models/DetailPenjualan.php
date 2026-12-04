@@ -14,7 +14,6 @@ class DetailPenjualan extends Model
         'harga',
         'subtotal',
         'discount_share',
-        'cross_subsidy_per_unit',
     ];
 
     protected function casts(): array
@@ -23,7 +22,6 @@ class DetailPenjualan extends Model
             'harga' => 'decimal:2',
             'subtotal' => 'decimal:2',
             'discount_share' => 'decimal:2',
-            'cross_subsidy_per_unit' => 'decimal:2',
         ];
     }
 
@@ -41,13 +39,4 @@ class DetailPenjualan extends Model
         );
     }
 
-    public function returns()
-    {
-        return $this->hasMany(DetailPenjualanReturn::class);
-    }
-
-    public function crossSubsidyEntries()
-    {
-        return $this->hasMany(CrossSubsidyLedgerEntry::class);
-    }
 }
