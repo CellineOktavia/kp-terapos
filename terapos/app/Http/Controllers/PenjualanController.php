@@ -96,9 +96,7 @@ class PenjualanController extends Controller
             'request_token' => $request->input('request_token') ?: (string) Str::uuid(),
         ]);
         $request->merge([
-            'bayar' => is_string($request->input('bayar'))
-                ? preg_replace('/[^\d]/', '', $request->input('bayar'))
-                : $request->input('bayar'),
+            'bayar' => \App\Support\Rupiah::normalize($request->input('bayar')),
         ]);
         $validated = $request->validate([
             'tanggal' => ['required', 'date'],
@@ -156,7 +154,7 @@ class PenjualanController extends Controller
 
                         if ($product->stok < $qty) {
                             throw ValidationException::withMessages([
-                                'items' => "Stok {$product->nama_produk} tidak mencukupi. Stok tersedia: {$product->stok}.",
+                                'items' => "{$product->nama_produk}: Stok tidak mencukupi. Stok tersedia hanya {$product->stok} {$product->satuan}.",
                             ]);
                         }
                     }
@@ -199,7 +197,7 @@ class PenjualanController extends Controller
 
                     if ($bayar < $total) {
                         throw ValidationException::withMessages([
-                            'bayar' => 'Jumlah pembayaran harus sama dengan atau lebih besar dari total penjualan.',
+                            'bayar' => 'Pembayaran kurang Rp' . number_format($total - $bayar, 0, ',', '.') . '.',
                         ]);
                     }
 
@@ -244,6 +242,8 @@ class PenjualanController extends Controller
                             'jenis' => 'keluar',
                             'qty' => $qty,
                             'keterangan' => 'Penjualan ' . $saleNumber,
+                            'stock_before' => $product->stok + $qty, 'stock_after' => $product->stok,
+                            'user_id' => Auth::id(), 'reference_number' => $saleNumber,
                         ]);
                     }
 
@@ -284,9 +284,8 @@ class PenjualanController extends Controller
             'returns.user',
             'returns.details.detailPenjualan.product',
         ]);
-        $returnToken = (string) Str::uuid();
 
-        return view('penjualan.show', compact('penjualan', 'returnToken'));
+        return view('penjualan.show', compact('penjualan'));
     }
 
     public function receiptPdf(Penjualan $penjualan)

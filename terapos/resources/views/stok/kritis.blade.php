@@ -290,7 +290,7 @@
                                         @endif
                                     </td>
                                     <td class="text-center pe-4">
-                                        <a href="{{ route('produk.show', $product) }}" class="action-btn btn-view-red"
+                                        <a href="{{ route('produk.show', ['product' => $product] + \App\Support\ProductNavigation::context('critical-stock')) }}" class="action-btn btn-view-red"
                                             title="Lihat Detail Barang">
                                             <i class="bi bi-eye-fill"></i>
                                         </a>

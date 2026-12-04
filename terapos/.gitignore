@@ -27,3 +27,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Operational SQLite and its journal files must never be committed.
+/laravel
+/laravel-*

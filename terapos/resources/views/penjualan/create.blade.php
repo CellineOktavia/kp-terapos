@@ -179,7 +179,7 @@
             </div>
         @endif
 
-        <form action="{{ route('penjualan.store') }}" method="POST" id="pos-form">
+        <form action="{{ route('penjualan.store') }}" method="POST" id="pos-form" novalidate>
             @csrf
             <input type="hidden" name="request_token" value="{{ old('request_token', $requestToken) }}">
 
@@ -207,7 +207,7 @@
                                 <label for="tanggal" class="label-title">Tanggal</label>
                                 <input id="tanggal" type="date" name="tanggal"
                                     class="form-control form-control-terapos"
-                                    value="{{ old('tanggal', now()->toDateString()) }}" required>
+                                    value="{{ old('tanggal', \App\Support\BusinessTime::now()->toDateString()) }}" required>
                             </div>
 
                             <div class="mb-0">
@@ -246,10 +246,11 @@
                                 <label for="bayar" class="label-title">Uang Bayar (Rp)</label>
                                 <div class="input-group input-group-terapos">
                                     <span class="input-group-text input-group-text-terapos">Rp</span>
-                                    <input id="bayar" type="text" inputmode="numeric" name="bayar"
+                                    <input data-currency="2" id="bayar" aria-describedby="payment-feedback" type="text" inputmode="numeric" name="bayar"
                                         class="form-control form-control-terapos fw-bold text-dark border-start-0"
-                                        value="{{ old('bayar') ? number_format((int) old('bayar'), 0, ',', '.') : '' }}" required placeholder="0">
+                                        value="{{ old('bayar') !== null ? number_format((float) \App\Support\Rupiah::normalize(old('bayar')), 2, ',', '.') : '' }}" required placeholder="0">
                                 </div>
+                                <div id="payment-feedback" class="text-danger small mt-1" role="alert" aria-live="polite"></div>
                             </div>
 
                             <div class="mb-4">
@@ -399,7 +400,7 @@
             }
 
             function numericValue(value) {
-                return Number(String(value || '').replace(/\D/g, '') || 0);
+                return TeraposCurrency.number(value);
             }
 
             function notify(message, type) {
@@ -487,7 +488,15 @@
                             discountSetting.percentage + '%.';
                     }
                 }
-                const paid = numericValue(document.getElementById('bayar').value);
+                const payment = document.getElementById('bayar');
+                const paid = numericValue(payment.value);
+                const shortage = Math.max(0, Math.round((total - paid) * 100) / 100);
+                const invalid = payment.value !== '' && shortage > 0;
+                const feedback = document.getElementById('payment-feedback');
+                feedback.textContent = invalid ? 'Pembayaran kurang ' + currency(shortage).replace('Rp ', 'Rp') + '.' : '';
+                payment.classList.toggle('is-invalid', invalid);
+                payment.setAttribute('aria-invalid', String(invalid));
+                document.getElementById('submit-sale').disabled = invalid || submitting;
                 document.getElementById('kembalian').value = currency(Math.max(0, paid - total));
                 return total;
             }
@@ -525,7 +534,7 @@
                     const quantity = existingRow.querySelector('.cart-qty');
                     const nextQuantity = Number(quantity.value || 0) + 1;
                     if (nextQuantity > stock) {
-                        notify('Qty barang sudah mencapai stok tersedia (' + stock + ').', 'warning');
+                        notify('Stok tidak mencukupi. Stok tersedia hanya ' + stock + ' ' + option.dataset.unit + '.', 'warning');
                         quantity.focus();
                         return false;
                     }
@@ -666,6 +675,7 @@
             }
 
             function searchProduct() {
+                renderProductSearchResults();
                 if (!productSearch.value.trim()) {
                     productSearch.focus();
                     return;
@@ -686,17 +696,26 @@
                 }
             });
 
-            cart.addEventListener('input', function(event) {
-                if (event.target.matches('.cart-qty')) {
-                    const row = event.target.closest('.cart-row');
-                    const option = row.querySelector('.cart-product').selectedOptions[0];
-                    const stock = Number(option?.dataset.stock || 0);
-                    if (Number(event.target.value) > stock) {
-                        event.target.value = stock;
-                        notify('Qty melebihi stok tersedia (' + stock + ').', 'warning');
-                    }
-                    calculateTotals();
+            function validateQuantity(input) {
+                const row = input.closest('.cart-row');
+                const option = row.querySelector('.cart-product').selectedOptions[0];
+                const stock = Number(option?.dataset.stock || 0);
+                let qty = Number(input.value);
+                if (qty > stock) {
+                    notify('Stok tidak mencukupi. Stok tersedia hanya ' + stock + ' ' + (option?.dataset.unit || 'pcs') + '.', 'danger');
+                    qty = stock;
+                } else if (!Number.isInteger(qty) || qty < 1) {
+                    notify('Qty harus berupa bilangan bulat minimal 1.', 'warning');
+                    qty = Math.min(stock, Math.max(1, Math.floor(qty) || 1));
                 }
+                input.value = qty;
+                calculateTotals();
+            }
+            cart.addEventListener('change', function(event) {
+                if (event.target.matches('.cart-qty')) validateQuantity(event.target);
+            });
+            cart.addEventListener('input', function(event) {
+                if (event.target.matches('.cart-qty')) calculateTotals();
             });
 
             cart.addEventListener('click', function(event) {
@@ -719,21 +738,11 @@
             });
 
             document.getElementById('bayar').addEventListener('input', function() {
-                const start = this.selectionStart;
-                const digitsBefore = this.value.slice(0, start).replace(/\D/g, '').length;
-                this.value = this.value.replace(/\D/g, '');
-                this.value = this.value ? Number(this.value).toLocaleString('id-ID') : '';
-                let position = 0;
-                let digits = 0;
-                while (position < this.value.length && digits < digitsBefore) {
-                    if (/\d/.test(this.value[position])) digits++;
-                    position++;
-                }
-                this.setSelectionRange(position, position);
                 calculateTotals();
             });
 
             productSearch.addEventListener('keydown', function(event) {
+                if (event.defaultPrevented) return;
                 if (event.key === 'Enter') {
                     event.preventDefault();
                     searchProduct();
@@ -755,6 +764,7 @@
                     event.preventDefault();
                     return;
                 }
+                cart.querySelectorAll('.cart-qty').forEach(validateQuantity);
                 reindexCart();
                 const rows = cart.querySelectorAll('.cart-row');
                 const total = calculateTotals();
@@ -764,12 +774,15 @@
                     notify('Pilih minimal satu barang sebelum menyimpan.', 'danger');
                     return;
                 }
-                if (numericValue(document.getElementById('bayar').value) < total) {
+                if (!document.getElementById('bayar').value || numericValue(document.getElementById('bayar').value) < total) {
                     event.preventDefault();
-                    notify('Jumlah pembayaran kurang dari total penjualan.', 'danger');
+                    document.getElementById('payment-feedback').textContent = !document.getElementById('bayar').value ? 'Masukkan uang bayar sebelum menyimpan.' : 'Pembayaran kurang ' + currency(total - numericValue(document.getElementById('bayar').value)).replace('Rp ', 'Rp') + '.';
+                    document.getElementById('bayar').classList.add('is-invalid');
+                    document.getElementById('bayar').focus();
                     return;
                 }
-                document.getElementById('bayar').value = numericValue(document.getElementById('bayar').value);
+
+                if (!form.reportValidity()) { event.preventDefault(); return; }
                 submitting = true;
                 document.getElementById('submit-sale').disabled = true;
             });

@@ -18,11 +18,14 @@ class ProductController extends Controller
     {
         $search = trim((string) $request->input('q', ''));
         $includeInactive = $request->boolean('include_inactive');
-        $activeOnly = !$includeInactive;
+        $activeOnly = !$includeInactive && !in_array($request->input('status'), ['all', 'inactive'], true);
 
         $products = Product::query()
             ->with('category:id,nama_kategori')
             ->when($activeOnly, fn ($query) => $query->where('aktif', true))
+            ->when($request->input('status') === 'inactive', fn ($query) => $query->where('aktif', false))
+            ->when($request->input('category_id'), fn ($query, $id) => $query->where('category_id', $id))
+            ->when($request->input('merk'), fn ($query, $brand) => $query->where('merk', $brand))
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%' . mb_strtolower($search) . '%';
                 $query->where(function ($productQuery) use ($term, $search) {
@@ -46,7 +49,7 @@ class ProductController extends Controller
             'merk' => $product->merk,
             'category' => $product->category?->nama_kategori,
             'stock' => (int) $product->stok,
-            'buy_price' => (float) $product->harga_beli,
+            ...(Auth::user()->isOwner() ? ['buy_price' => (float) $product->harga_beli] : []),
             'sell_price' => (float) $product->harga_jual,
             'unit' => $product->satuan,
             'extra' => implode(' · ', array_filter([
@@ -96,15 +99,16 @@ class ProductController extends Controller
             ->orderBy('merk')
             ->pluck('merk');
 
-        return view('produk.index', compact('products', 'filters', 'categories', 'brands'));
+        $statusCounts = ['all' => Product::count(), 'active' => Product::where('aktif', true)->count(), 'inactive' => Product::where('aktif', false)->count()];
+        return view('produk.index', compact('products', 'filters', 'categories', 'brands', 'statusCounts'));
     }
 
     public function show(Product $product)
     {
         $product->load([
             'category',
-            'priceHistories' => fn ($query) => $query->with('user')->latest(),
-            'stockMovements' => fn ($query) => $query->latest()->limit(20),
+            'priceHistories' => fn ($query) => $query->with('user')->when(!Auth::user()->isOwner(), fn ($q) => $q->where('jenis_harga', 'jual'))->latest(),
+            'stockMovements' => fn ($query) => $query->with('user')->latest()->limit(20),
         ]);
 
         return view('produk.show', compact('product'));
@@ -205,7 +209,7 @@ class ProductController extends Controller
     public function update(Request $request, Product $product)
     {
         $request->merge([
-            'harga_beli' => $this->normalizePrice($request->input('harga_beli')),
+            'harga_beli' => $this->normalizePrice($request->input('harga_beli', $product->harga_beli)),
             'harga_jual' => $this->normalizePrice($request->input('harga_jual')),
         ]);
 
@@ -217,8 +221,7 @@ class ProductController extends Controller
             'stok_minimum' => ['required', 'integer', 'min:0'],
             'harga_beli' => ['required', 'numeric', 'min:0'],
             'harga_jual' => ['required', 'numeric', 'min:0'],
-            'alasan_harga_beli' => ['nullable', 'string', 'max:255'],
-            'deskripsi' => ['nullable', 'string'],
+                        'deskripsi' => ['nullable', 'string'],
         ]);
 
         $newSalePrice = (float) $validated['harga_jual'];
@@ -232,11 +235,6 @@ class ProductController extends Controller
             }
             if ($oldBuyPrice !== $newBuyPrice && !Auth::user()->isOwner()) {
                 abort(403, 'Hanya Owner yang dapat mengubah harga beli.');
-            }
-            if ($oldBuyPrice !== $newBuyPrice && trim((string) ($validated['alasan_harga_beli'] ?? '')) === '') {
-                throw ValidationException::withMessages([
-                    'alasan_harga_beli' => 'Alasan perubahan harga beli wajib diisi.',
-                ]);
             }
 
             if ($oldSalePrice !== $newSalePrice) {
@@ -260,7 +258,7 @@ class ProductController extends Controller
                     'harga_lama' => $oldBuyPrice,
                     'harga_baru' => $newBuyPrice,
                     'user_id' => Auth::id(),
-                    'keterangan' => 'Koreksi manual: ' . trim((string) $validated['alasan_harga_beli']),
+                    'keterangan' => 'Perubahan Manual melalui Edit Barang',
                 ]);
             }
             if ($oldSalePrice !== $newSalePrice) {
@@ -270,7 +268,7 @@ class ProductController extends Controller
                     'harga_lama' => $oldSalePrice,
                     'harga_baru' => $newSalePrice,
                     'user_id' => Auth::id(),
-                    'keterangan' => 'Perubahan harga jual dari Edit Barang',
+                    'keterangan' => 'Perubahan Manual melalui Edit Barang',
                 ]);
             }
 
@@ -281,20 +279,28 @@ class ProductController extends Controller
             ? ' Peringatan: harga jual berada di bawah harga beli terakhir. Pastikan harga ini merupakan keputusan Owner/subsidi silang.'
             : '';
 
-        return redirect()->route('produk.show', $product)
+        return redirect()->route('produk.show', ['product' => $product] + (request()->has('source') ? \App\Support\ProductNavigation::context() : []))
             ->with('success', 'Data barang berhasil diperbarui.' . $warning);
     }
 
     public function toggleStatus(Product $product)
     {
-        $product->update(['aktif' => !$product->aktif]);
-        $message = $product->aktif ? 'Barang berhasil diaktifkan.' : 'Barang berhasil dinonaktifkan.';
-
-        return redirect()->route('produk.index')->with('success', $message);
+        abort_unless(Auth::user()->isOwner(), 403);
+        DB::transaction(function () use ($product) {
+            $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            if (!$locked->aktif && (trim($locked->kode_produk) === '' || trim($locked->satuan) === '' || $locked->stok < 0 || Product::where('kode_produk', $locked->kode_produk)->whereKeyNot($locked->id)->exists())) {
+                throw ValidationException::withMessages(['status' => 'Kode, satuan, atau stok barang tidak layak untuk diaktifkan.']);
+            }
+            $locked->update(['aktif' => !$locked->aktif]);
+        });
+        $product->refresh();
+        $message = $product->aktif ? 'Barang berhasil diaktifkan kembali.' : 'Barang berhasil dinonaktifkan. Barang dapat ditemukan kembali pada daftar Barang Nonaktif.';
+        return redirect()->route('produk.index', ['status' => $product->aktif ? 'active' : 'inactive'])->with('success', $message);
     }
 
     public function destroy(Product $product)
     {
+        abort_unless(Auth::user()->isOwner(), 403);
         $hasHistory = $product->detailPenjualans()->exists()
             || DB::table('detail_fakturs')->where('product_id', $product->id)->exists()
             || $product->detailPenerimaanBarangs()->exists()
@@ -346,15 +352,7 @@ class ProductController extends Controller
 
     private function normalizePrice(mixed $value): mixed
     {
-        if (!is_string($value)) {
-            return $value;
-        }
-
-        if (str_contains($value, '-')) {
-            return '-' . preg_replace('/\D/', '', $value);
-        }
-
-        return preg_replace('/[^\d]/', '', $value);
+        return \App\Support\Rupiah::normalize($value);
     }
 
     private function isProductCodeCollision(QueryException $exception): bool

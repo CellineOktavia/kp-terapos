@@ -14,28 +14,14 @@ class DashboardDataService
 {
     public function getDashboardData(?Request $request = null): array
     {
-        $now = now();
+        $periodData = \App\Support\BusinessTime::period($request ?? request());
+        $now = \App\Support\BusinessTime::now();
         $today = $now->copy()->startOfDay();
-        $period = (string) ($request?->input('period') ?? 'month');
+        $period = $periodData['key'];
+        $periodStart = $periodData['start'];
+        $periodEnd = $periodData['end'];
         $monthStart = $now->copy()->startOfMonth();
         $monthEnd = $now->copy()->endOfMonth();
-        if ($request?->filled('start_date') && $request?->filled('end_date')) {
-            $periodStart = Carbon::parse($request->input('start_date'))->startOfDay();
-            $periodEnd = Carbon::parse($request->input('end_date'))->endOfDay();
-        } elseif ($period === 'today') {
-            $periodStart = $today;
-            $periodEnd = $now->copy()->endOfDay();
-        } elseif ($period === 'week') {
-            $periodStart = $now->copy()->startOfWeek();
-            $periodEnd = $now->copy()->endOfWeek();
-        } elseif ($period === 'year') {
-            $periodStart = $now->copy()->startOfYear();
-            $periodEnd = $now->copy()->endOfYear();
-        } else {
-            $periodStart = $monthStart;
-            $periodEnd = $monthEnd;
-            $period = 'month';
-        }
 
         $dailySales = Penjualan::query()
             ->whereDate('tanggal', $today)
@@ -43,13 +29,13 @@ class DashboardDataService
             ->value('net_total');
 
         $monthlySales = Penjualan::query()
-            ->whereBetween('tanggal', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->whereDate('tanggal', '>=', $monthStart->toDateString())->whereDate('tanggal', '<=', $monthEnd->toDateString())
             ->selectRaw('COALESCE(SUM(total - COALESCE((SELECT SUM(r.refund_amount) FROM penjualan_returns r WHERE r.penjualan_id = penjualans.id), 0)), 0) as net_total')
             ->value('net_total');
 
         $salesByDate = Penjualan::query()
             ->selectRaw('DATE(tanggal) as sale_date, SUM(total - COALESCE((SELECT SUM(r.refund_amount) FROM penjualan_returns r WHERE r.penjualan_id = penjualans.id), 0)) as total')
-            ->whereBetween('tanggal', [$periodStart->toDateString(), $periodEnd->toDateString()])
+            ->whereDate('tanggal', '>=', $periodStart->toDateString())->whereDate('tanggal', '<=', $periodEnd->toDateString())
             ->groupByRaw('DATE(tanggal)')
             ->get()
             ->keyBy('sale_date');
@@ -58,7 +44,7 @@ class DashboardDataService
             $chartStart = $periodStart->copy();
             $chartDates = collect(range(1, 12))->map(fn (int $month) => $chartStart->copy()->month($month)->startOfMonth());
             $salesRows = Penjualan::query()
-                ->whereBetween('tanggal', [$periodStart->toDateString(), $periodEnd->toDateString()])
+                ->whereDate('tanggal', '>=', $periodStart->toDateString())->whereDate('tanggal', '<=', $periodEnd->toDateString())
                 ->selectRaw('strftime(\'%m\', tanggal) as period_key')
                 ->selectRaw('SUM(total - COALESCE((SELECT SUM(r.refund_amount) FROM penjualan_returns r WHERE r.penjualan_id = penjualans.id), 0)) as total')
                 ->groupByRaw('strftime(\'%m\', tanggal)')
@@ -84,7 +70,7 @@ class DashboardDataService
                 DB::raw('SUM(detail_penjualans.qty - COALESCE((SELECT SUM(r.qty) FROM detail_penjualan_returns r WHERE r.detail_penjualan_id = detail_penjualans.id), 0)) as qty_terjual')
             )
             ->where('products.aktif', true)
-            ->whereBetween('penjualans.tanggal', [$periodStart->toDateString(), $periodEnd->toDateString()])
+            ->whereDate('penjualans.tanggal', '>=', $periodStart->toDateString())->whereDate('penjualans.tanggal', '<=', $periodEnd->toDateString())
             ->join('penjualans', 'detail_penjualans.penjualan_id', '=', 'penjualans.id')
             ->groupBy('products.id', 'products.nama_produk', 'products.satuan')
             ->orderByDesc('qty_terjual')
@@ -109,6 +95,9 @@ class DashboardDataService
         return [
             'periodLabel' => $periodStart->locale('id')->translatedFormat('d M Y') . ' - ' . $periodEnd->locale('id')->translatedFormat('d M Y'),
             'periodKey' => $period,
+            'period' => $periodData,
+            'periodSales' => (float) $salesByDate->sum('total'),
+            'periodSalesCount' => Penjualan::whereDate('tanggal', '>=', $periodStart->toDateString())->whereDate('tanggal', '<=', $periodEnd->toDateString())->count(),
             'activeProductCount' => $activeProductCount,
             'safeStockCount' => $safeStockCount,
             'lowStockCount' => $lowStockCount,
@@ -127,7 +116,7 @@ class DashboardDataService
                 ->whereColumn('stok', '<=', 'stok_minimum')->count(),
             'monthSales' => (float) $monthlySales,
             'monthSalesCount' => Penjualan::query()
-                ->whereBetween('tanggal', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                ->whereDate('tanggal', '>=', $monthStart->toDateString())->whereDate('tanggal', '<=', $monthEnd->toDateString())
                 ->whereIn('status', ['completed', 'partially_returned'])
                 ->count(),
             'salesChartLabels' => $salesChartLabels,

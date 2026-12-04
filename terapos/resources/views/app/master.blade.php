@@ -428,6 +428,7 @@
             }
         }
     </style>
+<link rel="stylesheet" href="{{ asset('css/uat.css') }}">
 </head>
 
 <body>
@@ -535,6 +536,7 @@
         });
     </script>
     <script src="{{ asset('js/terapos-autocomplete.js') }}"></script>
+    <script src="{{ asset('js/terapos-currency.js') }}"></script>
     @stack('scripts')
 
 </body>

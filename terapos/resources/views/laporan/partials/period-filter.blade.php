@@ -100,8 +100,8 @@
                 <i class="bi bi-calendar-range text-success me-1"></i>Pilih Cepat Periode
             </span>
             <div class="preset-pill-group">
-                @foreach (['today' => 'Hari Ini', 'week' => 'Minggu Ini', 'month' => 'Bulan Ini'] as $key => $label)
-                    <a href="{{ route($reportRoute, ['period' => $key]) }}"
+                @foreach (['today' => 'Hari Ini', 'week' => 'Minggu Ini', 'month' => 'Bulan Ini', 'year' => 'Tahun Ini'] as $key => $label)
+                    <a href="{{ route($reportRoute, array_merge(request()->except(['period', 'start_date', 'end_date', 'page']), ['period' => $key])) }}"
                         class="btn-preset-terapos {{ $period['key'] === $key ? 'active' : '' }}">
                         {{ $label }}
                     </a>
@@ -112,15 +112,18 @@
         <div class="col-xl-7 col-lg-12">
             <form method="GET" action="{{ route($reportRoute) }}" class="row g-2 align-items-end">
                 <input type="hidden" name="period" value="custom">
+                @foreach(request()->only(['search', 'category_id', 'type']) as $filterName => $filterValue)
+                    @if(is_scalar($filterValue))<input type="hidden" name="{{ $filterName }}" value="{{ $filterValue }}">@endif
+                @endforeach
                 <div class="col-sm-4">
                     <label for="start_date" class="filter-section-label">Tanggal Mulai</label>
                     <input id="start_date" name="start_date" type="date" class="form-control input-terapos-date"
-                        value="{{ $period['key'] === 'custom' ? $period['start']->toDateString() : '' }}" required>
+                        value="{{ $period['start']->toDateString() }}" required>
                 </div>
                 <div class="col-sm-4">
                     <label for="end_date" class="filter-section-label">Tanggal Akhir</label>
                     <input id="end_date" name="end_date" type="date" class="form-control input-terapos-date"
-                        value="{{ $period['key'] === 'custom' ? $period['end']->toDateString() : '' }}" required>
+                        value="{{ $period['end']->toDateString() }}" required>
                 </div>
                 <div class="col-sm-4">
                     <button type="submit" class="btn-terapos-apply w-100">
@@ -132,3 +135,5 @@
         </div>
     </div>
 </div>
+
+@if($period['key'] !== 'current')<div class="small text-muted mb-3" role="status">Periode diterapkan: {{ $period['label'] }} (WIB)</div>@endif

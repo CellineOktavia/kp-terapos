@@ -103,6 +103,7 @@ class StockController extends Controller
                 ]);
             }
 
+            $stockBefore = $product->stok;
             if ($validated['jenis'] === 'masuk') {
                 $product->stok += $validated['qty'];
             } else {
@@ -116,6 +117,7 @@ class StockController extends Controller
                 'jenis' => $validated['jenis'],
                 'qty' => $validated['qty'],
                 'keterangan' => 'Koreksi stok: ' . $validated['alasan'],
+                'stock_before' => $stockBefore, 'stock_after' => $product->stok, 'user_id' => auth()->id(),
             ]);
         });
 

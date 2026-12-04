@@ -164,6 +164,8 @@ class PenerimaanBarangController extends Controller
                             'jenis' => 'masuk',
                             'qty' => $qty,
                             'keterangan' => 'Penerimaan Barang ' . $nomorPenerimaan,
+                            'stock_before' => $stockBefore, 'stock_after' => $product->stok,
+                            'user_id' => Auth::id(), 'reference_number' => $nomorPenerimaan,
                         ]);
                     }
 
@@ -231,10 +233,6 @@ class PenerimaanBarangController extends Controller
 
     private function normalizePrice(mixed $value): mixed
     {
-        if (!is_string($value)) {
-            return $value;
-        }
-
-        return preg_replace('/[^\d]/', '', $value);
+        return \App\Support\Rupiah::normalize($value);
     }
 }

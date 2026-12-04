@@ -113,7 +113,7 @@
                 </form>
 
                 <div class="small text-muted mt-3">
-                    Terakhir diperbarui: {{ $program->updated_at?->format('d-m-Y H:i') ?? '-' }}
+                    Terakhir diperbarui: {{ \App\Support\BusinessTime::display($program->updated_at) ?? '-' }}
                     oleh {{ $program->updatedBy?->name ?? '-' }}.
                 </div>
             </div>
@@ -130,7 +130,7 @@
                     <tbody>
                         @forelse ($entries as $entry)
                             <tr>
-                                <td>{{ $entry->created_at->format('d-m-Y H:i') }}</td>
+                                <td>{{ \App\Support\BusinessTime::display($entry->created_at) }}</td>
                                 <td>{{ match ($entry->entry_type) {
                                     'contribution' => 'Dana masuk',
                                     'subsidy_use' => 'Subsidi digunakan',

@@ -22,3 +22,8 @@
 .period-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .period-options .btn { border-radius: 9px; padding: 8px 14px; font-size: .875rem; }
 @media (min-width: 992px) { .uat-sticky { position: sticky; top: 90px; } }
+
+.payment-line { font-size: .875rem; align-items: baseline; }
+.payment-line strong { white-space: nowrap; }
+.transaction-info { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px 12px; font-size: .875rem; }
+.transaction-info dd { margin: 0; overflow-wrap: anywhere; }

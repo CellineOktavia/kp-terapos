@@ -217,7 +217,7 @@
                 <div class="stat-card-report border-start border-success border-4">
                     <span class="label-title text-success">Estimasi Nilai Persediaan (Harga Beli)</span>
                     <div class="stat-value text-success">
-                        Rp {{ number_format($summary['inventoryValue'], 0, ',', '.') }}
+                        Rp @if(auth()->user()->isOwner()){{ number_format($summary['inventoryValue'], 0, ',', '.') }}@else Khusus Owner @endif
                     </div>
                     <small class="text-muted" style="font-size: 11px;">*Kalkulasi berdasarkan total stok × harga beli
                         barang.</small>
@@ -336,7 +336,7 @@
                                         {{ number_format($product->stok_minimum, 0, ',', '.') }}
                                     </td>
                                     <td class="text-end text-muted fw-semibold">
-                                        Rp {{ number_format($product->harga_beli, 0, ',', '.') }}
+                                        Rp @if(auth()->user()->isOwner()){{ number_format($product->harga_beli, 0, ',', '.') }}@else Khusus Owner @endif
                                     </td>
                                     <td class="text-end fw-bold text-dark">
                                         Rp {{ number_format($product->harga_jual, 0, ',', '.') }}

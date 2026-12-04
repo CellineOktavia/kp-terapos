@@ -130,7 +130,7 @@
                 <p class="page-subtitle">Perbarui informasi barang TERAPOS.</p>
             </div>
             <div>
-                <a href="{{ route('produk.index') }}" class="btn-back">
+                <a href="{{ route('produk.show', ['product' => $product] + \App\Support\ProductNavigation::context()) }}" class="btn-back">
                     <i class="bi bi-arrow-left me-1"></i> Kembali
                 </a>
             </div>
@@ -150,7 +150,7 @@
             </div>
         @endif
 
-        <form action="{{ route('produk.update', $product->id) }}" method="POST">
+        <form action="{{ route('produk.update', ['product' => $product] + \App\Support\ProductNavigation::context()) }}" method="POST">
             @csrf
             @method('PUT')
 
@@ -250,33 +250,27 @@
                             <i class="bi bi-tag-fill me-2"></i> Informasi Harga
                         </div>
                         <div class="card-body">
+                            @if(auth()->user()->isOwner())
                             <div class="mb-3">
                                 <label for="harga_beli" class="info-label">Harga Beli (Modal)</label>
                                 <div class="input-group input-group-terapos">
                                     <span class="input-group-text input-group-text-terapos">Rp</span>
-                                    <input id="harga_beli" type="text" inputmode="numeric" name="harga_beli"
+                                    <input data-currency="2" id="harga_beli" type="text" inputmode="numeric" name="harga_beli"
                                         class="form-control form-control-terapos {{ auth()->user()->isOwner() ? '' : 'form-control-readonly' }}"
-                                        value="{{ number_format($product->harga_beli, 0, ',', '.') }}"
+                                        value="{{ number_format($product->harga_beli, 2, ',', '.') }}"
                                         @unless(auth()->user()->isOwner()) readonly @endunless required>
                                 </div>
                                 <small class="text-muted d-block mt-1" style="font-size: .78rem;">Harga modal per unit.</small>
                             </div>
-                            @if(auth()->user()->isOwner())
-                            <div class="mb-3">
-                                <label for="alasan_harga_beli" class="info-label">Alasan Koreksi Harga Beli</label>
-                                <input id="alasan_harga_beli" type="text" name="alasan_harga_beli" maxlength="255"
-                                    class="form-control form-control-terapos"
-                                    value="{{ old('alasan_harga_beli') }}"
-                                    placeholder="Wajib diisi jika harga beli berubah">
-                            </div>
+
                             @endif
                             <div>
                                 <label for="harga_jual" class="info-label">Harga Jual</label>
                                 <div class="input-group input-group-terapos">
                                     <span class="input-group-text input-group-text-terapos">Rp</span>
-                                    <input id="harga_jual" type="text" inputmode="numeric" name="harga_jual"
+                                    <input @unless(auth()->user()->isOwner()) readonly @endunless data-currency="2" id="harga_jual" type="text" inputmode="numeric" name="harga_jual"
                                         class="form-control form-control-terapos fw-bold text-primary"
-                                        value="{{ old('harga_jual', number_format($product->harga_jual, 0, ',', '.')) }}" required>
+                                        value="{{ old('harga_jual', number_format($product->harga_jual, 2, ',', '.')) }}" required>
                                 </div>
                                 <small class="text-muted d-block mt-1" style="font-size: .78rem;">
                                     Harga jual ditentukan dengan mempertimbangkan harga beli dan kisaran harga retail.
@@ -290,7 +284,7 @@
 
             {{-- TOMBOL SUBMIT --}}
             <div class="d-flex justify-content-end gap-2 mt-2">
-                <a href="{{ route('produk.index') }}" class="btn-back">Batal</a>
+                <a href="{{ route('produk.show', ['product' => $product] + \App\Support\ProductNavigation::context()) }}" class="btn-back">Batal</a>
                 <button type="submit" class="btn-submit-terapos">
                     <i class="bi bi-pencil-fill me-1"></i> Simpan Perubahan
                 </button>
@@ -306,18 +300,19 @@
         document.addEventListener('DOMContentLoaded', function() {
             const buy = document.querySelector('[name="harga_beli"]');
             const sell = document.querySelector('[name="harga_jual"]');
+            if (!buy) return;
             const form = buy.closest('form');
             const oldCode = @json($product->kode_produk);
             const codeBase = @json($codeBase);
-            const originalPrice = sell.value.replace(/\D/g, '');
+            const originalPrice = TeraposCurrency.raw(sell.value);
             const warning = document.createElement('div');
             warning.className = 'alert alert-warning mt-3 mb-0';
             warning.textContent = 'Harga jual berada di bawah harga modal. Pastikan penetapan harga ini sesuai strategi subsidi silang Owner.';
             warning.hidden = true;
             sell.closest('.card-body').appendChild(warning);
             function check() {
-                const buyPrice = Number(buy.value.replace(/\D/g, '') || 0);
-                const sellPrice = Number(sell.value.replace(/\D/g, '') || 0);
+                const buyPrice = TeraposCurrency.number(buy.value);
+                const sellPrice = TeraposCurrency.number(sell.value);
                 const difference = sellPrice - buyPrice;
                 const margin = sellPrice > 0 ? (difference / sellPrice * 100) : 0;
                 warning.hidden = sellPrice >= buyPrice;
@@ -326,25 +321,21 @@
                     '<br><strong>Margin Kotor:</strong> ' + margin.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '%';
             }
             function updateCodePreview() {
-                const price = Number(sell.value.replace(/\D/g, '') || 0);
+                const price = TeraposCurrency.number(sell.value);
                 const suffix = (price / 1000).toFixed(3).replace(/\.?0+$/, '');
                 document.getElementById('kode-preview').textContent =
                     price ? codeBase + '-' + suffix : oldCode;
             }
             check();
             sell.addEventListener('input', function() {
-                const digits = this.value.replace(/\D/g, '');
-                this.value = digits ? Number(digits).toLocaleString('id-ID') : '';
                 check();
                 updateCodePreview();
             });
             buy.addEventListener('input', function() {
-                const digits = this.value.replace(/\D/g, '');
-                this.value = digits ? Number(digits).toLocaleString('id-ID') : '';
                 check();
             });
             form.addEventListener('submit', function(event) {
-                const newPrice = sell.value.replace(/\D/g, '');
+                const newPrice = TeraposCurrency.raw(sell.value);
                 const newCode = document.getElementById('kode-preview').textContent;
                 if (newPrice !== originalPrice &&
                     !window.confirm('Harga jual berubah. Kode lama: ' + oldCode + '. Kode baru: ' + newCode +
@@ -352,7 +343,7 @@
                     event.preventDefault();
                     return;
                 }
-                sell.value = sell.value.replace(/\D/g, '');
+
                 form.querySelector('button[type="submit"]').disabled = true;
             });
             check();

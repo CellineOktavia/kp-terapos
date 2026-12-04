@@ -48,7 +48,7 @@
                             <label for="minimum_purchase" class="form-label fw-semibold">Minimum Pembelian (Rp)</label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input class="form-control" id="minimum_purchase" name="minimum_purchase" type="text"
+                                <input data-currency="0" class="form-control" id="minimum_purchase" name="minimum_purchase" type="text"
                                     inputmode="numeric" value="{{ old('minimum_purchase', $setting->minimum_purchase) }}" min="0" required>
                             </div>
                         </div>
@@ -69,7 +69,7 @@
 
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
                         <div class="small text-muted">
-                            <div>Terakhir diperbarui: {{ $setting->updated_at?->format('d/m/Y H:i') ?? '-' }}</div>
+                            <div>Terakhir diperbarui: {{ \App\Support\BusinessTime::display($setting->updated_at) ?? '-' }}</div>
                             <div>Owner: {{ $setting->updatedBy?->name ?? 'Belum diperbarui' }}</div>
                         </div>
                         <button class="btn btn-success px-4" type="submit" id="save-discount-settings">
@@ -109,7 +109,7 @@
             }
 
             function updatePreview() {
-                const min = Number(minimum.value.replace(/\D/g, '') || 0);
+                const min = TeraposCurrency.number(minimum.value);
                 const percent = Number(percentage.value || 0);
                 const isActive = active.value === '1';
                 const values = [min, min + 1, min + 100000];
@@ -132,14 +132,14 @@
             minimum.addEventListener('input', updatePreview);
             [active, operator, percentage].forEach(input => input.addEventListener('input', updatePreview));
             minimum.addEventListener('blur', function() {
-                const value = Number(minimum.value.replace(/\D/g, '') || 0);
+                const value = TeraposCurrency.number(minimum.value);
                 minimum.value = value.toLocaleString('id-ID');
             });
             form.addEventListener('submit', function(event) {
                 const current = {
                     is_active: active.value,
                     condition_operator: operator.value,
-                    minimum_purchase: minimum.value.replace(/\D/g, ''),
+                    minimum_purchase: TeraposCurrency.raw(minimum.value),
                     percentage: String(Number(percentage.value))
                 };
                 const changed = Object.keys(original).some(key => current[key] !== original[key]);
@@ -147,7 +147,7 @@
                     event.preventDefault();
                     return;
                 }
-                minimum.value = current.minimum_purchase;
+
                 document.getElementById('save-discount-settings').disabled = true;
             });
             updatePreview();

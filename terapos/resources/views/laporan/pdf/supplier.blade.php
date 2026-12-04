@@ -135,7 +135,7 @@
                 </td>
 
                 <td>
-                    : {{ now()->format('d-m-Y H:i') }}
+                    : {{ \App\Support\BusinessTime::now()->format('d-m-Y H:i') }}
                 </td>
             </tr>
 

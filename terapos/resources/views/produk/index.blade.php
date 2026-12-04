@@ -227,6 +227,11 @@
         @endif
 
         <!-- Card Filter & Pencarian -->
+        <nav class="period-options mb-3" aria-label="Status barang">
+        @foreach(['all'=>'Semua Barang', 'active'=>'Barang Aktif', 'inactive'=>'Barang Nonaktif'] as $key=>$label)
+            <a href="{{ route('produk.index', array_merge(request()->except('page'), ['status'=>$key])) }}" class="btn {{ ($filters['status'] ?? 'active') === $key ? 'btn-primary' : 'btn-outline-primary' }}">{{ $label }} <span class="badge bg-light text-dark">{{ $statusCounts[$key] }}</span></a>
+        @endforeach
+        </nav>
         <div class="card card-terapos mb-4">
             <div class="card-header-blue">
                 <i class="bi bi-funnel-fill"></i> Filter & Pencarian Data Barang
@@ -246,7 +251,7 @@
                                     data-terapos-autocomplete
                                     data-autocomplete-url="{{ route('search.autocomplete') }}"
                                     data-autocomplete-fields="code,name,merk,category"
-                                    data-autocomplete-include-inactive="{{ request('status') === 'inactive' ? '1' : '0' }}"
+                                    data-autocomplete-include-inactive="{{ in_array(request('status'), ['inactive', 'all']) ? '1' : '0' }}"
                                     placeholder="Cari kode, nama barang, merk, atau kategori..."
                                     value="{{ request('search') }}">
                             </div>
@@ -326,7 +331,7 @@
                             @forelse($products as $product)
                                 <tr>
                                     <td class="ps-4">
-                                        <a href="{{ route('produk.show', $product->id) }}" class="product-code-badge">
+                                        <a href="{{ route('produk.show', ['product' => $product->id] + \App\Support\ProductNavigation::context('products')) }}" class="product-code-badge">
                                             {{ $product->kode_produk }}
                                         </a>
                                     </td>
@@ -348,21 +353,23 @@
                                     <td><span class="badge {{ $product->aktif ? 'bg-success' : 'bg-secondary' }}">{{ $product->aktif ? 'Aktif' : 'Tidak Aktif' }}</span></td>
                                     <td class="text-center pe-4">
                                         <div class="d-flex justify-content-center gap-2">
-                                            <a href="{{ route('produk.show', $product->id) }}" class="action-btn btn-view"
+                                            <a href="{{ route('produk.show', ['product' => $product->id] + \App\Support\ProductNavigation::context('products')) }}" class="action-btn btn-view"
                                                 title="Lihat Detail Barang">
                                                 <i class="bi bi-eye-fill"></i>
                                             </a>
-                                            <a href="{{ route('produk.edit', $product->id) }}" class="action-btn btn-edit"
+                                            <a href="{{ route('produk.edit', ['product' => $product->id] + \App\Support\ProductNavigation::context('products')) }}" class="action-btn btn-edit"
                                                 title="Edit Barang">
                                                 <i class="bi bi-pencil-fill"></i>
                                             </a>
+                                            @if(auth()->user()->isOwner())
                                             <button type="button" class="action-btn {{ $product->aktif ? 'btn-delete' : 'btn-edit' }}"
                                                 title="{{ $product->aktif ? 'Nonaktifkan Barang' : 'Aktifkan Barang' }}"
                                                 data-url="{{ route('produk.status', $product) }}"
-                                                data-name="{{ $product->nama_produk }}"
+                                                data-name="{{ $product->nama_produk }}" data-stock="{{ $product->stok }} {{ $product->satuan }}"
                                                 data-action="{{ $product->aktif ? 'Nonaktifkan' : 'Aktifkan' }}">
                                                 <i class="bi {{ $product->aktif ? 'bi-toggle-off' : 'bi-toggle-on' }}"></i>
                                             </button>
+                                            @endif
                                         </div>
                                     </td>
                                 </tr>
@@ -400,7 +407,7 @@
                     <p class="text-muted small mb-3">
                         <span id="product-status-action"></span> <strong id="modal-product-name"></strong>?
                     </p>
-                    <div class="alert alert-warning border-0 rounded-3 text-start small p-3 mb-4"
+                    <p id="product-status-stock" class="small fw-bold"></p><div class="alert alert-warning border-0 rounded-3 text-start small p-3 mb-4"
                         style="background-color: #fff3cd; color: #664d03;">
                         <i class="bi bi-info-circle-fill me-1"></i> Barang tidak aktif tidak dapat dipakai pada Penjualan atau Penerimaan baru. Histori barang tetap disimpan.
                     </div>
@@ -429,6 +436,7 @@
                 button.addEventListener('click', function() {
                     document.getElementById('product-status-form').action = this.dataset.url;
                     document.getElementById('modal-product-name').textContent = this.dataset.name;
+                    document.getElementById('product-status-stock').textContent = 'Stok tersimpan: ' + this.dataset.stock + '. Perubahan status tidak mengubah stok.';
                     document.getElementById('product-status-action').textContent = this.dataset.action;
                     const confirmButton = document.getElementById('product-status-confirm');
                     confirmButton.textContent = this.dataset.action + ' Barang';

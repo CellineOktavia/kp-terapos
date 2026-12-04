@@ -20,6 +20,8 @@ class OwnerDashboardController extends Controller
         $data = $dashboardData->getDashboardData($request);
 
         return response()->json([
+            'periodSales' => $data['periodSales'],
+            'periodSalesCount' => $data['periodSalesCount'],
             'todaySales' => (float) ($data['todaySales'] ?? 0),
             'todaySalesCount' => (int) ($data['todaySalesCount'] ?? 0),
             'todayItemsSold' => (int) ($data['todayItemsSold'] ?? 0),
@@ -28,7 +30,7 @@ class OwnerDashboardController extends Controller
             'monthSalesCount' => (int) ($data['monthSalesCount'] ?? 0),
             'labels' => collect($data['salesChartLabels'] ?? [])->values()->all(),
             'values' => collect($data['salesChartValues'] ?? [])->values()->all(),
-            'updatedAt' => now()->format('H:i:s'),
+            'updatedAt' => \App\Support\BusinessTime::now()->format('H:i:s') . ' WIB',
         ]);
     }
 }

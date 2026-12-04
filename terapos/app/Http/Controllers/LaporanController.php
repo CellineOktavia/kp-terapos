@@ -89,8 +89,10 @@ class LaporanController extends Controller
             'type' => ['nullable', Rule::in(['all', 'out', 'low'])],
         ]);
 
+        $period = $request->filled('period') || $request->filled('start_date') ? $this->resolvePeriod($request) : null;
         $baseQuery = Product::query()
             ->where('aktif', true)
+            ->when($period, fn ($q) => $q->whereHas('stockMovements', fn ($m) => $m->where('created_at', '>=', $period['utc_start'])->where('created_at', '<', $period['utc_end'])))
             ->whereColumn('stok', '<=', 'stok_minimum')
             ->when($filters['search'] ?? null, function (Builder $query, string $search) {
                 $query->where(function (Builder $q) use ($search) {
@@ -129,7 +131,7 @@ class LaporanController extends Controller
 
         $categories = Category::orderBy('nama_kategori')->get();
 
-        return view('laporan.stok-kritis', compact('products', 'summary', 'filters', 'categories'));
+        return view('laporan.stok-kritis', compact('products', 'summary', 'filters', 'categories', 'period'));
     }
 
     public function produkPdf()
@@ -214,8 +216,10 @@ class LaporanController extends Controller
             'type' => ['nullable', Rule::in(['all', 'out', 'low'])],
         ]);
 
+        $period = $request->filled('period') || $request->filled('start_date') ? $this->resolvePeriod($request) : null;
         $baseQuery = Product::query()
             ->where('aktif', true)
+            ->when($period, fn ($q) => $q->whereHas('stockMovements', fn ($m) => $m->where('created_at', '>=', $period['utc_start'])->where('created_at', '<', $period['utc_end'])))
             ->whereColumn('stok', '<=', 'stok_minimum')
             ->when($filters['search'] ?? null, function (Builder $query, string $search) {
                 $query->where(function (Builder $q) use ($search) {
@@ -248,45 +252,20 @@ class LaporanController extends Controller
             ),
         ];
 
-        return Pdf::loadView('laporan.pdf.stok-kritis', compact('products', 'summary', 'filters'))
+        return Pdf::loadView('laporan.pdf.stok-kritis', compact('products', 'summary', 'filters', 'period'))
             ->setPaper('a4', 'portrait')
             ->download('laporan-stok-kritis.pdf');
     }
 
     private function resolvePeriod(Request $request): array
     {
-        $validated = $request->validate([
-            'period' => ['nullable', Rule::in(['today', 'week', 'month', 'custom'])],
-            'start_date' => ['required_if:period,custom', 'nullable', 'date'],
-            'end_date' => ['required_if:period,custom', 'nullable', 'date', 'after_or_equal:start_date'],
-        ]);
-
-        $period = $validated['period'] ?? 'month';
-        $now = now();
-
-        [$start, $end] = match ($period) {
-            'today' => [$now->copy()->startOfDay(), $now->copy()->endOfDay()],
-            'week' => [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()],
-            'custom' => [
-                Carbon::parse($validated['start_date'])->startOfDay(),
-                Carbon::parse($validated['end_date'])->endOfDay(),
-            ],
-            default => [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()],
-        };
-
-        return [
-            'key' => $period,
-            'start' => $start,
-            'end' => $end,
-            'label' => $start->locale('id')->translatedFormat('d F Y')
-                . ' - ' . $end->locale('id')->translatedFormat('d F Y'),
-        ];
+        return \App\Support\BusinessTime::period($request);
     }
 
     private function saleQuery(Carbon $start, Carbon $end): Builder
     {
         return Penjualan::query()
-            ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()]);
+            ->whereDate('tanggal', '>=', $start->toDateString())->whereDate('tanggal', '<=', $end->toDateString());
     }
 
     private function saleSummary(Carbon $start, Carbon $end): array
@@ -294,12 +273,12 @@ class LaporanController extends Controller
         $query = $this->saleQuery($start, $end);
         $dateRange = [$start->toDateString(), $end->toDateString()];
         $netTotal = DB::table('penjualans as p')
-            ->whereBetween('p.tanggal', $dateRange)
+            ->whereDate('p.tanggal', '>=', $dateRange[0])->whereDate('p.tanggal', '<=', $dateRange[1])
             ->selectRaw('COALESCE(SUM(p.total - COALESCE((SELECT SUM(r.refund_amount) FROM penjualan_returns r WHERE r.penjualan_id = p.id), 0)), 0) as net_total')
             ->value('net_total');
         $netQuantity = DB::table('detail_penjualans as d')
             ->join('penjualans as p', 'd.penjualan_id', '=', 'p.id')
-            ->whereBetween('p.tanggal', $dateRange)
+            ->whereDate('p.tanggal', '>=', $dateRange[0])->whereDate('p.tanggal', '<=', $dateRange[1])
             ->selectRaw('COALESCE(SUM(d.qty - COALESCE((SELECT SUM(r.qty) FROM detail_penjualan_returns r WHERE r.detail_penjualan_id = d.id), 0)), 0) as net_quantity')
             ->value('net_quantity');
 
@@ -315,14 +294,14 @@ class LaporanController extends Controller
     {
         return DetailPenerimaanBarang::query()
             ->whereHas('penerimaanBarang', fn (Builder $query) => $query
-                ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()]));
+                ->whereDate('tanggal', '>=', $start->toDateString())->whereDate('tanggal', '<=', $end->toDateString()));
     }
 
     private function receiptSummary(Carbon $start, Carbon $end): array
     {
         $query = DB::table('detail_penerimaan_barangs')
             ->join('penerimaan_barangs', 'detail_penerimaan_barangs.penerimaan_barang_id', '=', 'penerimaan_barangs.id')
-            ->whereBetween('penerimaan_barangs.tanggal', [$start->toDateString(), $end->toDateString()]);
+            ->whereDate('penerimaan_barangs.tanggal', '>=', $start->toDateString())->whereDate('penerimaan_barangs.tanggal', '<=', $end->toDateString());
 
         return [
             'receipts' => (clone $query)->distinct('penerimaan_barangs.id')->count('penerimaan_barangs.id'),

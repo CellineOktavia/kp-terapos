@@ -14,9 +14,14 @@ class StockMovement extends Model
         'product_id',
         'jenis',
         'qty',
-        'keterangan'
+        'keterangan', 'stock_before', 'stock_after', 'user_id', 'reference_number'
 
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function product()
     {

@@ -235,7 +235,7 @@
                 <div class="report-title">Laporan Penjualan</div>
                 <div class="report-meta">
                     Periode: <strong>{{ $period['label'] }}</strong><br>
-                    Dicetak pada: {{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB
+                    Dicetak pada: {{ \App\Support\BusinessTime::now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB
                 </div>
             </td>
         </tr>

@@ -268,6 +268,7 @@
 </head>
 
 <body>
+<p>{{ $period ? 'Kondisi stok kritis saat ini — dengan aktivitas stok pada periode terpilih.' : 'Kondisi stok kritis saat ini.' }} {{ $period['label'] ?? '' }}</p>
 
     <div class="page-footer">
         <table style="width: 100%;">
@@ -287,7 +288,7 @@
             <td style="vertical-align: bottom;">
                 <div class="report-title">Laporan Stok Kritis (Perlu Restock)</div>
                 <div class="report-meta">
-                    Dicetak: <strong>{{ now()->format('d/m/Y H:i') }}</strong>
+                    Dicetak: <strong>{{ \App\Support\BusinessTime::now()->format('d/m/Y H:i') }}</strong>
                 </div>
             </td>
         </tr>
@@ -309,7 +310,7 @@
             </td>
             <td class="summary-box summary-box-highlight">
                 <div class="summary-label">Est. Biaya Restock Minimal</div>
-                <div class="summary-value nowrap">Rp {{ number_format($summary['restockEstimate'], 0, ',', '.') }}</div>
+                <div class="summary-value nowrap">Rp @if(auth()->user()->isOwner()){{ number_format($summary['restockEstimate'], 0, ',', '.') }}@else Khusus Owner @endif</div>
             </td>
         </tr>
     </table>
@@ -352,8 +353,8 @@
                     <td class="center nowrap" style="font-weight: bold; color: #b91c1c;">
                         +{{ number_format($saranOrder, 0, ',', '.') }} {{ $product->satuan }}
                     </td>
-                    <td class="right nowrap">Rp {{ number_format($product->harga_beli, 0, ',', '.') }}</td>
-                    <td class="right nowrap"><strong>Rp {{ number_format($estimasiBiaya, 0, ',', '.') }}</strong></td>
+                    <td class="right nowrap">Rp @if(auth()->user()->isOwner()){{ number_format($product->harga_beli, 0, ',', '.') }}@else Khusus Owner @endif</td>
+                    <td class="right nowrap"><strong>Rp @if(auth()->user()->isOwner()){{ number_format($estimasiBiaya, 0, ',', '.') }}@else Khusus Owner @endif</strong></td>
                     <td class="center nowrap">
                         @if ((int) $product->stok === 0)
                             <span class="badge-status out">HABIS</span>
@@ -379,7 +380,7 @@
                         Unit
                     </td>
                     <td class="right nowrap">Total Estimasi:</td>
-                    <td class="right nowrap">Rp {{ number_format($summary['restockEstimate'], 0, ',', '.') }}</td>
+                    <td class="right nowrap">Rp @if(auth()->user()->isOwner()){{ number_format($summary['restockEstimate'], 0, ',', '.') }}@else Khusus Owner @endif</td>
                     <td></td>
                 </tr>
             </tfoot>

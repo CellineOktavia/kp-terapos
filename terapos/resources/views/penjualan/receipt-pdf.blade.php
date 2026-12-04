@@ -26,7 +26,7 @@
     </div>
     <div class="meta">
         No. Penjualan: {{ $penjualan->nomor_penjualan }}<br>
-        Tanggal/Waktu: {{ $penjualan->created_at?->format('d-m-Y H:i') ?? $penjualan->tanggal?->format('d-m-Y') }}<br>
+        Tanggal/Waktu: {{ \App\Support\BusinessTime::display($penjualan->created_at) ?? $penjualan->tanggal?->format('d-m-Y') }}<br>
         User/Operator: {{ $penjualan->user?->name ?? '-' }}
     </div>
     <table>

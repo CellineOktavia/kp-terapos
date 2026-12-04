@@ -28,25 +28,51 @@
         let activeIndex = -1;
 
         const dropdown = document.createElement('div');
-        dropdown.className = 'terapos-autocomplete dropdown-menu show w-100';
+        dropdown.className = 'terapos-autocomplete dropdown-menu show';
+        dropdown.id = 'autocomplete-' + Math.random().toString(36).slice(2);
+        input.setAttribute('autocomplete', 'off');
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-controls', dropdown.id);
+        input.setAttribute('aria-expanded', 'false');
         dropdown.setAttribute('role', 'listbox');
         dropdown.style.display = 'none';
         dropdown.style.maxHeight = '280px';
         dropdown.style.overflowY = 'auto';
         dropdown.style.zIndex = '1080';
-        const wrapper = document.createElement('div');
-        wrapper.className = 'position-relative';
-        input.parentNode.insertBefore(wrapper, input);
-        wrapper.appendChild(input);
-        wrapper.appendChild(dropdown);
+        document.body.appendChild(dropdown);
 
-        function close() {
-            dropdown.style.display = 'none';
-            activeIndex = -1;
+        function position() {
+            const rect = input.getBoundingClientRect();
+            dropdown.style.left = rect.left + 'px';
+            dropdown.style.top = (rect.bottom + 4) + 'px';
+            dropdown.style.width = rect.width + 'px';
+            dropdown.style.minWidth = rect.width + 'px';
+            dropdown.style.maxHeight = Math.max(80, Math.min(280, window.innerHeight - rect.bottom - 12)) + 'px';
         }
+        function open() {
+            position();
+            dropdown.style.display = 'block';
+            input.setAttribute('aria-expanded', 'true');
+        }
+        function close() {
+            ++requestSequence;
+            window.clearTimeout(debounceTimer);
+            dropdown.style.display = 'none';
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+            activeIndex = -1;
+            matches = [];
+        }
+        window.addEventListener('resize', position);
+        window.addEventListener('scroll', function(event) {
+            if (!dropdown.contains(event.target)) position();
+        }, true);
+        input.addEventListener('blur', function() { window.setTimeout(close, 150); });
 
         function render() {
             const term = normalize(input.value);
+            matches = [];
             if (asyncUrl) {
                 window.clearTimeout(debounceTimer);
                 const sequence = ++requestSequence;
@@ -56,10 +82,16 @@
                 loading.className = 'dropdown-item text-muted disabled';
                 loading.textContent = term ? 'Memuat rekomendasi...' : 'Memuat rekomendasi awal...';
                 dropdown.appendChild(loading);
-                dropdown.style.display = 'block';
+                open();
                 debounceTimer = window.setTimeout(function () {
                     const url = new URL(asyncUrl, window.location.origin);
-                    url.searchParams.set('q', input.value);
+                    url.searchParams.set('q', term);
+                    if (input.name === 'search' && input.form) {
+                        ['category_id', 'merk', 'status', 'type'].forEach(function(key) {
+                            const field = input.form.elements.namedItem(key);
+                            if (field && field.value) url.searchParams.set(key, field.value);
+                        });
+                    }
                     if (input.dataset.autocompleteIncludeInactive) url.searchParams.set('include_inactive', input.dataset.autocompleteIncludeInactive);
                     fetch(url.toString(), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
                         .then(function (response) { if (!response.ok) throw new Error('Autocomplete request failed'); return response.json(); })
@@ -101,7 +133,7 @@
             empty.className = 'dropdown-item text-muted disabled';
             empty.textContent = message;
             dropdown.appendChild(empty);
-            dropdown.style.display = 'block';
+            open();
         }
 
         function renderMatches() {
@@ -111,7 +143,7 @@
                 const empty = document.createElement('button');
                 empty.type = 'button';
                 empty.className = 'dropdown-item text-muted disabled';
-                empty.textContent = 'Tidak ada rekomendasi ditemukan';
+                empty.textContent = 'Tidak ditemukan barang yang sesuai dengan pencarian Anda.';
                 dropdown.appendChild(empty);
             } else {
                 matches.forEach(function (item, index) {
@@ -120,13 +152,20 @@
                     button.className = 'dropdown-item py-2 text-wrap';
                     button.setAttribute('role', 'option');
                     button.dataset.index = String(index);
-                    const code = item.code ? String(item.code) + ' - ' : '';
-                    const extra = item.extra ? ' <small class="text-muted d-block">' + item.extra + '</small>' : '';
-                    button.innerHTML = '<span>' + code + String(item[labelField] || '') + '</span>' + extra;
+                    button.id = dropdown.id + '-' + index;
+                    const title = document.createElement('span');
+                    title.textContent = (item.code ? item.code + ' — ' : '') + String(item[labelField] || '');
+                    button.appendChild(title);
+                    if (item.extra) {
+                        const extra = document.createElement('small');
+                        extra.className = 'text-muted d-block';
+                        extra.textContent = item.extra;
+                        button.appendChild(extra);
+                    }
                     dropdown.appendChild(button);
                 });
             }
-            dropdown.style.display = 'block';
+            open();
         }
 
         function select(index) {
@@ -136,16 +175,23 @@
                 const target = document.querySelector(input.dataset.autocompleteTarget);
                 if (target) target.value = item[valueField];
             }
-            input.value = item[labelField] || item.code || '';
+            input.value = (input.name === 'search' ? item.code : '') || item[input.dataset.autocompleteInputValue || labelField] || item.code || '';
             input.dispatchEvent(new CustomEvent('teraposautocomplete:select', { detail: item }));
             close();
         }
 
         input.addEventListener('focus', render);
         input.addEventListener('click', render);
-        input.addEventListener('input', render);
+        input.addEventListener('input', function () {
+            if (input.dataset.autocompleteTarget) {
+                const target = document.querySelector(input.dataset.autocompleteTarget);
+                if (target) target.value = '';
+            }
+            render();
+        });
         input.addEventListener('keydown', function (event) {
             const buttons = Array.from(dropdown.querySelectorAll('[role="option"]'));
+            if (dropdown.style.display === 'none' && event.key !== 'Escape') return;
             if (event.key === 'ArrowDown') {
                 event.preventDefault();
                 activeIndex = Math.min(activeIndex + 1, buttons.length - 1);
@@ -154,6 +200,7 @@
                 activeIndex = Math.max(activeIndex - 1, 0);
             } else if (event.key === 'Enter' && dropdown.style.display !== 'none' && matches.length) {
                 event.preventDefault();
+                event.stopImmediatePropagation();
                 select(activeIndex >= 0 ? activeIndex : 0);
                 return;
             } else if (event.key === 'Escape') {
@@ -162,7 +209,14 @@
             } else {
                 return;
             }
-            buttons.forEach(function (button, index) { button.classList.toggle('active', index === activeIndex); });
+            buttons.forEach(function (button, index) {
+                button.classList.toggle('active', index === activeIndex);
+                button.setAttribute('aria-selected', String(index === activeIndex));
+            });
+            if (buttons[activeIndex]) {
+                input.setAttribute('aria-activedescendant', buttons[activeIndex].id);
+                buttons[activeIndex].scrollIntoView({block: 'nearest'});
+            }
         });
         dropdown.addEventListener('mousedown', function (event) {
             const button = event.target.closest('[role="option"]');
@@ -172,7 +226,7 @@
             }
         });
         document.addEventListener('mousedown', function (event) {
-            if (!wrapper.contains(event.target)) close();
+            if (event.target !== input && !dropdown.contains(event.target)) close();
         });
     }
 

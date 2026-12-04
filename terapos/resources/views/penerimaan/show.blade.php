@@ -209,9 +209,9 @@
                                         </span>
                                     </td>
                                     <td class="text-end">{{ number_format($detail->stok_sesudah ?? 0, 0, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($detail->harga_beli ?? 0, 0, ',', '.') }}</td>
+                                    <td class="text-end">Rp @if(auth()->user()->isOwner()){{ number_format($detail->harga_beli ?? 0, 0, ',', '.') }}@else Khusus Owner @endif</td>
                                     <td class="text-end pe-4 fw-semibold">
-                                        Rp {{ number_format(($detail->harga_beli ?? 0) * $detail->qty, 0, ',', '.') }}
+                                        Rp @if(auth()->user()->isOwner()){{ number_format(($detail->harga_beli ?? 0) * $detail->qty, 0, ',', '.') }}@else Khusus Owner @endif
                                     </td>
                                 </tr>
                             @empty

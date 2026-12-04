@@ -244,9 +244,12 @@
         </div>
 
         <!-- Card Filter -->
+        @include('laporan.partials.period-filter', ['reportRoute' => 'laporan.stok-kritis', 'period' => $period ?? array_merge(\App\Support\BusinessTime::period(new \Illuminate\Http\Request()), ['key' => 'current', 'label' => 'Kondisi saat ini'])])
+        <div class="alert alert-info small">{{ $period ? 'Kondisi stok kritis saat ini — dengan aktivitas stok pada periode terpilih.' : 'Kondisi stok kritis saat ini — seluruh produk kritis.' }} <a href="{{ route('laporan.stok-kritis', request()->except(['period', 'start_date', 'end_date', 'page'])) }}">Tampilkan kondisi saat ini</a></div>
         <div class="card card-terapos mb-4">
             <div class="card-body p-4">
                 <form method="GET" action="{{ route('laporan.stok-kritis') }}" class="row g-3 align-items-end">
+                    @foreach(request()->only(['period', 'start_date', 'end_date']) as $key=>$value)<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endforeach
                     <div class="col-lg-4 col-md-6">
                         <label for="search" class="label-title">Cari Barang</label>
                         <input type="text" id="search" name="search" class="form-control form-control-terapos"
@@ -269,9 +272,9 @@
                     <div class="col-lg-3 col-md-6">
                         <label for="type" class="label-title">Kondisi Stok</label>
                         <select id="type" name="type" class="form-select form-select-terapos">
-                            <option value="all" @selected(($filters['type'] ?? 'all') === 'all')>Semua Kritis (Habis & Menipis)</option>
-                            <option value="out" @selected(($filters['type'] ?? '') === 'out')>Stok Habis (0)</option>
-                            <option value="low" @selected(($filters['type'] ?? '') === 'low')>Stok Menipis (≤ Minimum)</option>
+                            <option value="all" @selected(($filters['type'] ?? 'all') === 'all')>Semua Stok Kritis</option>
+                            <option value="out" @selected(($filters['type'] ?? '') === 'out')>Stok Habis</option>
+                            <option value="low" @selected(($filters['type'] ?? '') === 'low')>Stok Menipis</option>
                         </select>
                     </div>
                     <div class="col-lg-2 col-md-6 d-flex gap-2">
@@ -338,7 +341,7 @@
                     <div>
                         <span class="label-title text-danger">Est. Biaya Restock Min.</span>
                         <div class="stat-value text-danger tabular-nums">
-                            Rp {{ number_format($summary['restockEstimate'], 0, ',', '.') }}
+                            Rp @if(auth()->user()->isOwner()){{ number_format($summary['restockEstimate'], 0, ',', '.') }}@else Khusus Owner @endif
                         </div>
                     </div>
                     <div class="stat-icon-box" style="background-color: #fee2e2; color: #dc2626;">
@@ -401,10 +404,10 @@
                                         +{{ number_format($saranOrder, 0, ',', '.') }} {{ $product->satuan }}
                                     </td>
                                     <td class="text-end text-muted tabular-nums text-nowrap">
-                                        Rp {{ number_format($product->harga_beli, 0, ',', '.') }}
+                                        Rp @if(auth()->user()->isOwner()){{ number_format($product->harga_beli, 0, ',', '.') }}@else Khusus Owner @endif
                                     </td>
                                     <td class="text-end fw-bold text-dark tabular-nums text-nowrap">
-                                        Rp {{ number_format($estimasiBiaya, 0, ',', '.') }}
+                                        Rp @if(auth()->user()->isOwner()){{ number_format($estimasiBiaya, 0, ',', '.') }}@else Khusus Owner @endif
                                     </td>
                                     <td class="text-center pe-4">
                                         @if ((int) $product->stok === 0)
@@ -421,9 +424,8 @@
                                             style="width: 64px; height: 64px; background-color: #fee2e2;">
                                             <i class="bi bi-check-circle-fill fs-2 text-danger"></i>
                                         </div>
-                                        <div class="fw-bold fs-6 text-dark">Semua Stok Aman!</div>
-                                        <p class="small text-muted mb-0">Tidak ada barang dengan stok habis maupun menipis
-                                            saat ini.</p>
+                                        <div class="fw-bold fs-6 text-dark">Tidak ada barang yang sesuai filter.</div>
+                                        <p class="small text-muted mb-0">Periksa kata kunci, kategori, kondisi, atau periode aktivitas stok.</p>
                                     </td>
                                 </tr>
                             @endforelse

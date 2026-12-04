@@ -27,7 +27,7 @@
 <div class="row g-3 mb-4">
     <div class="col-md-4"><div class="receipt-stat"><div><div class="small text-muted">Jumlah Penerimaan</div><div class="h4 fw-bold mb-0 text-primary">{{ number_format($summary['receipts'],0,',','.') }}</div></div><div class="receipt-stat-icon"><i class="bi bi-clipboard-check fs-5"></i></div></div></div>
     <div class="col-md-4"><div class="receipt-stat"><div><div class="small text-muted">Total Qty Masuk</div><div class="h4 fw-bold mb-0 text-primary">{{ number_format($summary['qty'],0,',','.') }}</div></div><div class="receipt-stat-icon"><i class="bi bi-boxes fs-5"></i></div></div></div>
-    <div class="col-md-4"><div class="receipt-stat"><div><div class="small text-muted">Total Nilai Barang Masuk</div><div class="h4 fw-bold mb-0 text-primary">Rp {{ number_format($summary['value'],0,',','.') }}</div><small class="text-muted">{{ ($summary['unknown_value_rows'] ?? 0) > 0 ? 'Nilai diketahui saja; data belum lengkap.' : 'Berdasarkan snapshot penerimaan.' }}</small></div><div class="receipt-stat-icon"><i class="bi bi-cash-stack fs-5"></i></div></div></div>
+    <div class="col-md-4"><div class="receipt-stat"><div><div class="small text-muted">Total Nilai Barang Masuk</div><div class="h4 fw-bold mb-0 text-primary">Rp @if(auth()->user()->isOwner()){{ number_format($summary['value'],0,',','.') }}@else Khusus Owner @endif</div><small class="text-muted">{{ ($summary['unknown_value_rows'] ?? 0) > 0 ? 'Nilai diketahui saja; data belum lengkap.' : 'Berdasarkan snapshot penerimaan.' }}</small></div><div class="receipt-stat-icon"><i class="bi bi-cash-stack fs-5"></i></div></div></div>
 </div>
 
 @if(($summary['unknown_value_rows'] ?? 0) > 0)
@@ -48,8 +48,8 @@
                     <td class="fw-bold">{{ $detail->product?->nama_produk ?? 'Barang tidak tersedia' }}</td>
                     <td class="text-end">{{ number_format($detail->qty,0,',','.') }}</td>
                     <td>{{ $detail->product?->satuan ?? '-' }}</td>
-                    <td class="text-end">{{ $detail->harga_beli === null ? 'Belum tercatat' : 'Rp '.number_format($detail->harga_beli,0,',','.') }}</td>
-                    <td class="text-end">{{ $detail->harga_beli === null ? 'Belum tercatat' : 'Rp '.number_format($detail->qty*$detail->harga_beli,0,',','.') }}</td>
+                    <td class="text-end">@if(auth()->user()->isOwner()){{ $detail->harga_beli === null ? 'Belum tercatat' : 'Rp '.number_format($detail->harga_beli,0,',','.') }}@else Khusus Owner @endif</td>
+                    <td class="text-end">@if(auth()->user()->isOwner()){{ $detail->harga_beli === null ? 'Belum tercatat' : 'Rp '.number_format($detail->qty*$detail->harga_beli,0,',','.') }}@else Khusus Owner @endif</td>
                     <td>{{ $detail->penerimaanBarang->user?->name ?? '-' }}</td>
                     <td class="text-center"><a href="{{ route('penerimaan.show',$detail->penerimaan_barang_id) }}" class="btn btn-sm btn-outline-primary" title="Detail penerimaan" aria-label="Detail penerimaan"><i class="bi bi-eye"></i></a></td>
                 </tr>

@@ -208,7 +208,7 @@
                         <div class="col-md-4">
                             <label for="tanggal" class="label-title">Tanggal Penerimaan</label>
                             <input id="tanggal" type="date" name="tanggal" class="form-control form-control-terapos"
-                                value="{{ old('tanggal', now()->toDateString()) }}" required>
+                                value="{{ old('tanggal', \App\Support\BusinessTime::now()->toDateString()) }}" required>
                         </div>
                         <div class="col-md-4">
                             <label class="label-title">User Pencatat</label>
@@ -299,9 +299,9 @@
                                         </td>
                                         <td class="item-buy-current text-muted">-</td>
                                         <td>
-                                            <input type="text" inputmode="numeric"
+                                            <input data-currency="2" type="text" inputmode="numeric"
                                                 class="form-control form-control-terapos item-buy-new"
-                                                value="{{ $oldItem['harga_beli'] ?? '' }}" aria-label="Harga beli baru" required>
+                                                value="{{ isset($oldItem['harga_beli']) ? number_format((float) \App\Support\Rupiah::normalize($oldItem['harga_beli']), 2, ',', '.') : '' }}" aria-label="Harga beli baru" required>
                                         </td>
                                         <td class="text-center pe-4">
                                             <button type="button" class="action-btn btn-delete remove-item"
@@ -349,7 +349,7 @@
                 </td>
                 <td class="item-buy-current text-muted">-</td>
                 <td>
-                    <input type="text" inputmode="numeric" class="form-control form-control-terapos item-buy-new"
+                    <input data-currency="2" type="text" inputmode="numeric" class="form-control form-control-terapos item-buy-new"
                         aria-label="Harga beli baru" required>
                 </td>
                 <td class="text-center pe-4">
@@ -397,10 +397,7 @@
                 }
             }
 
-            function formatPrice(value) {
-                const digits = String(value || '').replace(/\D/g, '');
-                return digits ? Number(digits).toLocaleString('id-ID') : '';
-            }
+            function formatPrice(value) { return TeraposCurrency.format(value); }
 
             function currency(value) {
                 return 'Rp ' + Number(value || 0).toLocaleString('id-ID');
@@ -512,6 +509,7 @@
             }
 
             function addSearchedProduct() {
+                renderSearchResults();
                 if (!search.value.trim()) return;
                 if (searchMatches.length === 1) {
                     selectReceiptProduct(searchMatches[0].value);
@@ -542,24 +540,11 @@
                     updateRow(row);
                 }
                 if (event.target.matches('.item-qty')) updateRow(event.target.closest('.receipt-item'));
-                if (event.target.matches('.item-buy-new')) {
-                    event.target.value = formatPrice(event.target.value);
-                }
+
             });
             tbody.addEventListener('input', function(event) {
                 if (event.target.matches('.item-qty')) updateRow(event.target.closest('.receipt-item'));
-                if (event.target.matches('.item-buy-new')) {
-                    const start = event.target.selectionStart;
-                    const before = event.target.value.slice(0, start).replace(/\D/g, '').length;
-                    event.target.value = formatPrice(event.target.value);
-                    let position = 0;
-                    let digits = 0;
-                    while (position < event.target.value.length && digits < before) {
-                        if (/\d/.test(event.target.value[position])) digits++;
-                        position++;
-                    }
-                    event.target.setSelectionRange(position, position);
-                }
+
             });
 
             tbody.addEventListener('click', function(event) {
@@ -592,6 +577,7 @@
                 if (button) selectReceiptProduct(button.dataset.productId);
             });
             search.addEventListener('keydown', function(event) {
+                if (event.defaultPrevented) return;
                 if (event.key === 'Enter') {
                     event.preventDefault();
                     addSearchedProduct();
@@ -602,9 +588,7 @@
 
             form.addEventListener('submit', function() {
                 reindexRows();
-                form.querySelectorAll('.item-buy-new').forEach(function(input) {
-                    input.value = input.value.replace(/\D/g, '');
-                });
+
                 form.querySelector('button[type="submit"]').disabled = true;
             });
             tbody.querySelectorAll('.receipt-item').forEach(updateRow);

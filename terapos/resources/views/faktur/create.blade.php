@@ -36,7 +36,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="tanggal" class="form-label">Tanggal</label>
                             <input id="tanggal" type="date" name="tanggal" class="form-control"
-                                value="{{ old('tanggal', now()->toDateString()) }}" required>
+                                value="{{ old('tanggal', \App\Support\BusinessTime::now()->toDateString()) }}" required>
                         </div>
                     </div>
                 </div>

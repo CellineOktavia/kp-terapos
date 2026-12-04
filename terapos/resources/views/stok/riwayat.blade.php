@@ -241,7 +241,7 @@
                                 <tr>
                                     <td class="ps-4 fw-semibold text-dark">
                                         <i class="bi bi-calendar3 me-1 text-muted"></i>
-                                        {{ $movement->created_at?->translatedFormat('d M Y, H:i') ?? '-' }}
+                                        {{ \App\Support\BusinessTime::display($movement->created_at) ?? '-' }}
                                     </td>
                                     <td class="text-center">
                                         <span class="badge-code">

@@ -235,7 +235,7 @@
         <!-- Master Data -->
         <div class="sidebar-title">Master Data</div>
         <a href="{{ route('produk.index') }}"
-            class="list-group-item list-group-item-action {{ request()->is('produk*') ? 'active' : '' }}">
+            class="list-group-item list-group-item-action {{ (request()->is('produk*') && \App\Support\ProductNavigation::context()['source'] === 'products') ? 'active' : '' }}">
             <div class="sidebar-item-left">
                 <i class="bi bi-box-seam"></i>
                 <span>Barang</span>
@@ -278,7 +278,7 @@
         <!-- Stok -->
         <div class="sidebar-title">Stok</div>
         <a href="{{ route('stok.index') }}"
-            class="list-group-item list-group-item-action {{ request()->routeIs('stok.index') ? 'active' : '' }}">
+            class="list-group-item list-group-item-action {{ (request()->routeIs('stok.index') || (request()->is('produk*') && \App\Support\ProductNavigation::context()['source'] === 'stock')) ? 'active' : '' }}">
             <div class="sidebar-item-left">
                 <i class="bi bi-boxes"></i>
                 <span>Stok Barang</span>
@@ -286,7 +286,7 @@
         </a>
         @if (Route::has('stok.kritis'))
             <a href="{{ route('stok.kritis') }}"
-                class="list-group-item list-group-item-action {{ request()->routeIs('stok.kritis') ? 'active' : '' }}">
+                class="list-group-item list-group-item-action {{ (request()->routeIs('stok.kritis') || (request()->is('produk*') && \App\Support\ProductNavigation::context()['source'] === 'critical-stock')) ? 'active' : '' }}">
                 <div class="sidebar-item-left">
                     <i class="bi bi-exclamation-triangle"></i>
                     <span>Stok Kritis</span>

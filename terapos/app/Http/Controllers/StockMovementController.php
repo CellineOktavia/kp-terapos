@@ -30,10 +30,10 @@ class StockMovementController extends Controller
                 $query->where('jenis', $jenis);
             })
             ->when($validated['mulai'] ?? null, function ($query, $date) {
-                $query->whereDate('created_at', '>=', $date);
+                $query->where('created_at', '>=', \App\Support\BusinessTime::utcStart($date));
             })
             ->when($validated['sampai'] ?? null, function ($query, $date) {
-                $query->whereDate('created_at', '<=', $date);
+                $query->where('created_at', '<', \App\Support\BusinessTime::utcStart($date)->addDay());
             })
             ->latest()
             ->paginate(15)
