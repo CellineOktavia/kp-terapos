@@ -1,0 +1,24 @@
+.terapos-autocomplete { position: fixed !important; margin: 0 !important; z-index: 1090; max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid #dbe3ee; border-radius: 10px; box-shadow: 0 8px 24px #172b4d26; }
+.terapos-autocomplete .dropdown-item { white-space: normal; overflow-wrap: anywhere; padding: 10px 14px; }
+.form-select { padding-right: 2.5rem !important; background-position: right .75rem center !important; }
+.cart-qty, .item-qty, input[name="qty"] { min-width: 90px !important; width: 90px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.cart-qty::-webkit-inner-spin-button, .item-qty::-webkit-inner-spin-button, input[name="qty"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+.app-main-content, .row > * { min-width: 0; }
+.cart-code { overflow-wrap: anywhere; min-width: 100px; }
+.cart-row td:first-child { min-width: 200px; }
+.uat-card { border: 1px solid #edf0f5; border-radius: 16px; box-shadow: 0 4px 18px #22335508; overflow: hidden; background: #fff; }
+.uat-card > .card-header { padding: 15px 20px; font-weight: 600; border: 0; }
+.uat-summary { border-radius: 16px; padding: 20px; box-shadow: 0 3px 12px #2233550a; height: 100%; }
+.uat-summary strong { display: block; font-size: clamp(1.1rem, 2vw, 1.65rem); margin-top: 8px; overflow-wrap: anywhere; }
+.uat-summary i { float: right; font-size: 1.5rem; }
+.uat-green { background: #eaf8f0; color: #18794e; }
+.uat-orange { background: #fff5e5; color: #b35d08; }
+.uat-purple { background: #f3edff; color: #7540b4; }
+.uat-blue { background: #ebf3ff; color: #1665c1; }
+.uat-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.uat-prices > div { overflow-wrap: anywhere; }
+.uat-history { max-height: 430px; overflow-y: auto; }
+.payment-line { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.period-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.period-options .btn { border-radius: 9px; padding: 8px 14px; font-size: .875rem; }
+@media (min-width: 992px) { .uat-sticky { position: sticky; top: 90px; } }
